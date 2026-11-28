@@ -513,6 +513,12 @@ declare global {
         define?: unknown;
         exports?: unknown;
         module?: unknown;
+        __testaroQwRunners?: Record<string, {
+            getReport: () => unknown;
+        }>;
+        act?: {
+            testSpecial?: () => unknown;
+        };
     }
 }
 export {};

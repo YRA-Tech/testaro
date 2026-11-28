@@ -555,7 +555,7 @@ const testRule = async (rule, ruleArgs, onTimeout) => {
             }, timeLimit);
         });
         // Try to perform the test and get a test report, loading the rule via the registry.
-        // The RuleModule cast widens the per-rule signature union to the registry contract.
+        // The arguments are composed at run time (page, report, act index, withItems, then the act's args for the rule), so no type can check them against the reporter's parameters, which differ by rule.
         const testReport = registry_1.ruleModules[rule.id]().reporter(...ruleArgs);
         // Get a test or timeout report.
         const raceReport = await Promise.race([timer, testReport]);

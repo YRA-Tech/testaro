@@ -87,6 +87,8 @@ interface RuleTest {
   ruleResult: RuleTestResult;
   ruleReport: RuleReport | null;
 }
+// A rule reporter as testRule calls it, with arguments it composes at run time.
+type RuleCall = (...args: unknown[]) => ReturnType<RuleModule['reporter']>;
 
 // CONSTANTS
 
@@ -633,8 +635,8 @@ const testRule = async (
       }, timeLimit);
     });
     // Try to perform the test and get a test report, loading the rule via the registry.
-    // The RuleModule cast widens the per-rule signature union to the registry contract.
-    const testReport = (ruleModules[rule.id]() as RuleModule).reporter(... ruleArgs);
+    // The arguments are composed at run time (page, report, act index, withItems, then the act's args for the rule), so no type can check them against the reporter's parameters, which differ by rule.
+    const testReport = (ruleModules[rule.id]().reporter as RuleCall)(... ruleArgs);
     // Get a test or timeout report.
     const raceReport: RuleReport | {timedOut: true} = await Promise.race([timer, testReport]);
     // If it was a test report:

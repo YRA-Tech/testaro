@@ -140,12 +140,9 @@ const reporter = async (page, report, actIndex, timeLimit) => {
             const outcome = await page.evaluate(({ section, options, sourceHtml, maxExcluded }) => {
                 // Only this section's bundle has been loaded, so name only its runner.
                 const Runner = section === 'act-rules'
-                    // @ts-expect-error: defined by the section bundle evaluated above.
                     ? ACTRulesRunner
                     : section === 'wcag-techniques'
-                        // @ts-expect-error: defined by the section bundle evaluated above.
                         ? WCAGTechniquesRunner
-                        // @ts-expect-error: defined by the section bundle evaluated above.
                         : BestPracticesRunner;
                 const preventions = {};
                 const exclude = [];
@@ -197,6 +194,7 @@ const reporter = async (page, report, actIndex, timeLimit) => {
                     }
                 }
             }
+            // Get the section's report from its runner, which is set, since its test succeeded.
             modules[section] = await page.evaluate(section => JSON.parse(JSON.stringify(window.__testaroQwRunners[section].getReport())), section);
         }
         if (Object.keys(rulePreventions).length) {
