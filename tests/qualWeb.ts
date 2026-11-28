@@ -59,6 +59,20 @@ interface QwSectionOptions {
   levels?: string[];
   principles?: string[];
 }
+// A section runner, as the page code uses it (EvaluationModuleDefinition of @qualweb/core, which testaro does not install, so the section packages' own declarations cannot be used).
+interface QwRunner {
+  configure: (options: QwSectionOptions) => QwRunner;
+  test: (data: {sourceHtml: string; newTabWasOpen: boolean}) => QwRunner;
+  getReport: () => QwModuleReport;
+  // Only the act-rules runner has this.
+  testSpecial?: () => QwRunner;
+}
+// The class of a section runner.
+type QwRunnerClass = new (options: QwSectionOptions, locale: string) => QwRunner;
+// The runner classes, which each section bundle sets as a global of the page when it is evaluated there. They are named only in page code.
+declare const ACTRulesRunner: QwRunnerClass;
+declare const WCAGTechniquesRunner: QwRunnerClass;
+declare const BestPracticesRunner: QwRunnerClass;
 
 // CONSTANTS
 
@@ -190,12 +204,9 @@ export const reporter = async (page: Page, report: Report, actIndex: number, tim
       const outcome = await page.evaluate(({section, options, sourceHtml, maxExcluded}) => {
         // Only this section's bundle has been loaded, so name only its runner.
         const Runner = section === 'act-rules'
-          // @ts-expect-error: defined by the section bundle evaluated above.
           ? ACTRulesRunner
           : section === 'wcag-techniques'
-            // @ts-expect-error: defined by the section bundle evaluated above.
             ? WCAGTechniquesRunner
-            // @ts-expect-error: defined by the section bundle evaluated above.
             : BestPracticesRunner;
         const preventions: Record<string, string> = {};
         const exclude: string[] = [];
@@ -203,10 +214,10 @@ export const reporter = async (page: Page, report: Report, actIndex: number, tim
           try {
             const opts = exclude.length ? {...options, exclude: [...(options.exclude ?? []), ...exclude]} : options;
             const runner = new Runner(opts, 'en').configure(opts).test({sourceHtml, newTabWasOpen: false});
-            (window as any).__testaroQwRunners = {...(window as any).__testaroQwRunners, [section]: runner};
+            window.__testaroQwRunners = {...window.__testaroQwRunners, [section]: runner};
             // QualWeb core keeps the act-rules runner here for its special-case pass.
             if (section === 'act-rules') {
-              (window as any).act = runner;
+              window.act = runner;
             }
             return {ok: true, preventions};
           }
@@ -237,7 +248,7 @@ export const reporter = async (page: Page, report: Report, actIndex: number, tim
         if (viewport) {
           try {
             await page.setViewportSize({width: 640, height: 512});
-            await page.evaluate(() => (window as any).act?.testSpecial?.());
+            await page.evaluate(() => window.act?.testSpecial?.());
           }
           catch(error) {
             rulePreventions['QW-ACT-R40'] = `special-case pass failed: ${String((error as Error).message).slice(0, 200)}`;
@@ -247,8 +258,9 @@ export const reporter = async (page: Page, report: Report, actIndex: number, tim
           }
         }
       }
+      // Get the section's report from its runner, which is set, since its test succeeded.
       modules[section] = await page.evaluate(
-        section => JSON.parse(JSON.stringify((window as any).__testaroQwRunners[section].getReport())),
+        section => JSON.parse(JSON.stringify(window.__testaroQwRunners![section].getReport())),
         section
       );
     }

@@ -622,5 +622,8 @@ declare global {
     define?: unknown;
     exports?: unknown;
     module?: unknown;
+    // Set by the qualWeb tool: the runner of each section it tests, by section, and the act-rules runner, which QualWeb core keeps as act for its special-case pass.
+    __testaroQwRunners?: Record<string, {getReport: () => unknown}>;
+    act?: {testSpecial?: () => unknown};
   }
 }

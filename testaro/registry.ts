@@ -22,9 +22,10 @@ export interface RuleReport {
   totals: number[];
   standardInstances: unknown[];
 }
-// The module shape of a rule.
+// The module shape of a rule. Rules take different parameters, so a reporter is typed as any function
+// that resolves with a RuleReport. Its caller composes the arguments at run time (tests/testaro.ts).
 export interface RuleModule {
-  reporter: (...args: any[]) => Promise<RuleReport>;
+  reporter: (...args: never[]) => Promise<RuleReport>;
 }
 
 // The IDs of all rule modules.
