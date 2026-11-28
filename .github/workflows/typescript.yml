@@ -24,6 +24,15 @@ jobs:
         run: npm run build:ts
       - name: Committed emit matches sources
         run: git diff --exit-code
+      - name: The package ships no TypeScript sources
+        run: |
+          # A consumer's tsc would resolve testaro/<module> to <module>.ts ahead of <module>.d.ts (see .npmignore).
+          sources=$(npm pack --dry-run --json --ignore-scripts | jq -r '.[0].files[].path | select(endswith(".ts") and (endswith(".d.ts") | not))')
+          if [ -n "$sources" ]; then
+            echo "These TypeScript sources would be published:"
+            echo "$sources"
+            exit 1
+          fi
       - name: Syntax-check all JavaScript
         run: |
           set -e
