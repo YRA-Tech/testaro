@@ -110,4 +110,4 @@ Progress on Phase 5:
 - **Stubs:** none remain; Phase 4 deleted all six.
 - **`any`s:** none remain (#240), nor any `@ts-expect-error`. The six were in `tests/qualWeb.ts` (page globals of the QualWeb bundles) and `testaro/registry.ts` (`RuleModule.reporter`, whose parameters differ by rule). Besides the cast at the `eval`, one documented cast remains in `testRule` (`tests/testaro.ts`), which calls a reporter with arguments it composes at run time.
 - **The validation harness and the build inputs:** not decided.
-- **The worker's casts:** yra-web-scan-worker, in progress.
+- **The worker's casts:** yra-web-scan-worker#74 (draft), which needs #241 released: the package shipped its `.ts` sources, which a consumer's `tsc` reads ahead of the `.d.ts` files.
