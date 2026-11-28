@@ -1,0 +1,36 @@
+# © 2026 Jeff Witt.
+#
+# Licensed under the MIT License. See LICENSE file at the project root or
+# https://opensource.org/license/mit/ for details.
+#
+# SPDX-License-Identifier: MIT
+
+# Where this file exists, npm packs without reading .gitignore, so everything .gitignore
+# excludes is repeated here. Keep the two in step.
+
+# Dependency directories
+node_modules/
+
+# Temporary files
+temp/
+tmp/
+validation/tests/old
+
+# Default job and report directories of the reference container image
+watch/
+
+# Secrets
+.env
+.npmrc
+
+# System files
+.DS_Store
+
+# Development configurations
+.vscode/
+
+# TypeScript sources. The package ships the emitted .js and .d.ts files. A consumer's tsc
+# resolves testaro/<module> to <module>.ts ahead of <module>.d.ts, and then type-checks
+# testaro's sources under the consumer's own compiler options, where they fail.
+*.ts
+!*.d.ts
