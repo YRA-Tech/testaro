@@ -11,6 +11,10 @@
 /*
   tests.js
   Validator for Testaro tests.
+  Execution examples:
+    npm run tests
+    npm run tests -- --shard=2/4
+  With --shard=<index>/<count> it validates one of <count> parts of the validators (validation/shards.js). The parts together are all the validators, so continuous integration runs them on separate machines at the same time.
 */
 
 // IMPORTS
@@ -18,6 +22,7 @@
 require('dotenv').config({quiet: true});
 const fs = require('fs').promises;
 const {spawn} = require('child_process');
+const {getShardIDs, parseShard} = require('../shards');
 
 // CONSTANTS
 
@@ -34,6 +39,20 @@ const ruleTimeLimit = 180;
   pass, it is to be removed from knownFailures.json.
 */
 const knownFailures = require('../knownFailures.json');
+// The shard to validate ({index, count}), or null if the arguments name none.
+const shardPrefix = '--shard=';
+const shardArg = process.argv.slice(2).find(arg => arg.startsWith(shardPrefix));
+let shard = null;
+if (shardArg) {
+  try {
+    shard = parseShard(shardArg.slice(shardPrefix.length));
+  }
+  // An invalid shard stops the validation, because validating nothing would look like a success.
+  catch (error) {
+    console.log(`######## Failure: ${error.message}`);
+    process.exit(1);
+  }
+}
 
 // FUNCTIONS
 
@@ -90,13 +109,20 @@ Promise.all([fs.readdir(ruleDir), fs.readdir(validatorDir)])
   const knownFailedIDs = [];
   const recoveredIDs = [];
   let validatedCount = 0;
-  // For each validator of each rule, and then each feature validator:
+  // Get the validators of each rule, and then the feature validators.
   const featureIDs = featureValidatorIDs.filter(id => validatorIDs.includes(id));
-  for (
-    const testID of ruleIDs
-    .flatMap(getRuleValidatorIDs)
-    .concat(featureIDs)
-  ) {
+  const allTestIDs = ruleIDs
+  .flatMap(getRuleValidatorIDs)
+  .concat(featureIDs);
+  // If a shard was named, limit the validation to it.
+  const testIDs = shard ? getShardIDs(allTestIDs, shard.index, shard.count) : allTestIDs;
+  if (shard) {
+    console.log(
+      `#### Shard ${shard.index} of ${shard.count}: ${testIDs.length} of ${allTestIDs.length} validators\n`
+    );
+  }
+  // For each of them:
+  for (const testID of testIDs) {
     // Validate the rule.
     console.log(`### Validating Testaro test ${testID}`);
     const succeeded = await validateInChild(testID);
@@ -110,7 +136,9 @@ Promise.all([fs.readdir(ruleDir), fs.readdir(validatorDir)])
   }
   // Report a summary.
   console.log('\n#### Validation summary');
-  console.log(`Rules validated: ${validatedCount}`);
+  console.log(
+    `Rules validated: ${validatedCount}${shard ? ` (shard ${shard.index} of ${shard.count}, of ${allTestIDs.length} in all)` : ''}`
+  );
   console.log(`Rules failing validation: ${failedIDs.length + knownFailedIDs.length}`);
   if (failedIDs.length) {
     console.log(`  Failing rules: ${failedIDs.join(', ')}`);

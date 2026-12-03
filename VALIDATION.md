@@ -59,6 +59,8 @@ The other executors are:
 
 To execute any executor `xyz` among these, call it with the statement `npm run xyz`.
 
+The `tests` executor can validate one part of the tests: `npm run tests -- --shard=2/4` validates the second of four parts. The parts together are all the tests (`validation/shards.js` divides them), so continuous integration runs the four parts on four machines at the same time.
+
 The `tests` executor makes use of the jobs in the `validation/tests/jobs` directory, and they, in turn, run tests on HTML files in the `validation/tests/targets` directory.
 
 ### Validation in Windows PowerShell

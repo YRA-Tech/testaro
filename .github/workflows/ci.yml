@@ -34,9 +34,19 @@ jobs:
       # Unit tests that need no browser.
       - run: npm run test:unit
 
+  # The validators run as four shards on four machines at the same time. One job ran them all in
+  # about 6.5 minutes; `motion` alone takes 70 seconds, so more shards than four gain little.
+  # validation/shards.js divides them: every validator is in exactly one shard, and a new
+  # validator needs no change here. To change the number of shards, change both lists below.
   validate:
-    name: Validate Testaro rules
+    name: Validate Testaro rules (shard ${{ matrix.shard }} of 4)
     runs-on: ubuntu-latest
+    strategy:
+      # A failure in one shard does not stop the others: the run reports every failing rule,
+      # as the single job did.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     # The image tag must match the playwright version in package-lock.json (see CONTAINERS.md).
     # The next step enforces that; when Playwright is updated, update the tag here, too.
     container:
@@ -57,11 +67,12 @@ jobs:
             exit 1
           fi
       - run: npm ci
-      - run: npm run tests
+      - run: npm run tests -- --shard=${{ matrix.shard }}/4
       # The request headers that launches add, in all three browser types: the site being
       # tested gets the scanner identity, and other origins get neither it nor a preflight
-      # request (issue #205).
+      # request (issue #205). Once is enough, so only the last shard does it.
       - run: npm run headers
+        if: matrix.shard == 4
         env:
           # Firefox does not start when the home folder is not owned by the current user, which
           # is the case in a container job (GitHub sets HOME to /github/home).
