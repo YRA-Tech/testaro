@@ -17,7 +17,7 @@ npm run lint
 # Validate a single Testaro rule (replace <ruleID> with the rule name, e.g. allSlanted)
 npm test <ruleID>
 
-# Validate all Testaro rules
+# Validate all Testaro rules (CI runs them as 4 shards; one shard: npm run tests -- --shard=2/4)
 npm run tests
 
 # Validate the request headers that launches add (optionally name the browser types)
