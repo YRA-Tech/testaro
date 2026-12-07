@@ -17,7 +17,7 @@ exports.getXPathCatalogIndex = exports.getAttributeXPath = exports.getNormalized
   file, not the emitted one.
 */
 // FUNCTIONS
-// Normalizes an XPath.
+// Normalizes an XPath that a tool reports (alfa, aslint) to the form in which the catalog writes the XPath of an element (window.getXPath in xPathScript.ts): tag names in lower case, no subscript on html and body, a subscript on every other step. An XPath of a node that is not an element (a text node, a comment, an attribute) becomes the XPath of the element that the node belongs to.
 const getNormalizedXPath = (xPath) => {
     if (xPath) {
         if (xPath === '/') {
@@ -25,14 +25,23 @@ const getNormalizedXPath = (xPath) => {
         }
         xPath = xPath.replace(/^\.\/\//, '/');
         const segments = xPath.split('/');
+        // If the final segment is an attribute (@alt) or a node test (text()[1], comment(), node()[2]) and so not an element (issue #245):
+        if (/^@|^[\w-]+\(\)/.test(segments[segments.length - 1])) {
+            // Remove it, so that the XPath is that of the element that the node belongs to.
+            segments.pop();
+        }
         // Initialize an array of normalized segments.
         const normalizedSegments = [];
-        // For each segment of the XPath:
-        segments.forEach(segment => {
-            // If the segment is html[1] or body[1]:
-            if (/html\[1\]|body\[1\]/.test(segment)) {
+        // For each remaining segment of the XPath:
+        segments.forEach(rawSegment => {
+            // Write an svg step in the ASLint notation (*[name()='svg'], with or without a subscript) as a tag name, and write the tag name in lower case (Alfa preserves the case of SVG names such as foreignObject).
+            const segment = rawSegment
+                .replace(/^\*\[name\(\)='([^']+)'\]/, '$1')
+                .replace(/^[^[]+/, tagName => tagName.toLowerCase());
+            // If the segment is html[1] or body[1] (and not, e.g., tbody[1]):
+            if (/^(?:html|body)\[1\]$/.test(segment)) {
                 // Add it without its subscript to the array.
-                normalizedSegments.push(segment.replace(/\[1\]/, ''));
+                normalizedSegments.push(segment.replace(/\[1\]$/, ''));
             }
             // Otherwise, if the segment is empty or html or body or ends with a subscript:
             else if (segment === '' || ['html', 'body'].includes(segment) || segment.endsWith(']')) {
@@ -45,13 +54,8 @@ const getNormalizedXPath = (xPath) => {
                 normalizedSegments.push(`${segment}[1]`);
             }
         });
-        // If the final segment contains any nonstandard character:
-        if (/[[^\]A-Za-z0-9]/.test(segments[segments.length - 1])) {
-            // Remove it.
-            normalizedSegments.pop();
-        }
-        // Return the concatenated segments as the normalized XPath.
-        return normalizedSegments.join('/');
+        // Return the concatenated segments as the normalized XPath, or the fallback if no element is left.
+        return normalizedSegments.join('/') || '/html';
     }
     else {
         return '/html';
