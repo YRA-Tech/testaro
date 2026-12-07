@@ -14,7 +14,8 @@
   tests/aslint module reads it as a text file and inserts it into the page.
 */
 const options = {
-  asyncRunner: true,
+  // ASLint runs its rules in one pass. With asyncRunner true it queues each rule with requestIdleCallback and no timeout, and settles when all have run. In Chromium a page stops running idle callbacks once Playwright has evaluated a locator in it, unless frames are being produced, and tests/aslint waits for the result with a locator. The rules still queued then never ran, the result never came, and the act was prevented after its wait (issue #248).
+  asyncRunner: false,
   context: document.documentElement,
   includeElementReference: true,
   reportFormat: {JSON: true},
