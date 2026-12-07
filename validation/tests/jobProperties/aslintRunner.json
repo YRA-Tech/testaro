@@ -1,0 +1,122 @@
+{
+  "rule": "aslintRunner",
+  "timeLimit": 150,
+  "what": "the aslint tool gets a result from ASLint in Chromium, five times on new copies of a page. With ASLint's asynchronous runner the result came only when all the rules had run in idle callbacks before the page stopped running them, which was a matter of timing; otherwise the act was prevented (#248). About half of the acts on this page were prevented, so one act could succeed by chance and there are five.",
+  "acts": [
+    {
+      "type": "launch",
+      "browserID": "chromium",
+      "target": {
+        "url": "file://validation/tests/targets/aslintRunner/index.html",
+        "what": "page with defects that ASLint reports"
+      }
+    },
+    {
+      "type": "test",
+      "which": "aslint",
+      "what": "run 1 of 5",
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "standardResult.instances.length",
+          ">",
+          0
+        ]
+      ]
+    },
+    {
+      "type": "launch",
+      "browserID": "chromium",
+      "target": {
+        "url": "file://validation/tests/targets/aslintRunner/index.html",
+        "what": "page with defects that ASLint reports"
+      }
+    },
+    {
+      "type": "test",
+      "which": "aslint",
+      "what": "run 2 of 5",
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "standardResult.instances.length",
+          ">",
+          0
+        ]
+      ]
+    },
+    {
+      "type": "launch",
+      "browserID": "chromium",
+      "target": {
+        "url": "file://validation/tests/targets/aslintRunner/index.html",
+        "what": "page with defects that ASLint reports"
+      }
+    },
+    {
+      "type": "test",
+      "which": "aslint",
+      "what": "run 3 of 5",
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "standardResult.instances.length",
+          ">",
+          0
+        ]
+      ]
+    },
+    {
+      "type": "launch",
+      "browserID": "chromium",
+      "target": {
+        "url": "file://validation/tests/targets/aslintRunner/index.html",
+        "what": "page with defects that ASLint reports"
+      }
+    },
+    {
+      "type": "test",
+      "which": "aslint",
+      "what": "run 4 of 5",
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "standardResult.instances.length",
+          ">",
+          0
+        ]
+      ]
+    },
+    {
+      "type": "launch",
+      "browserID": "chromium",
+      "target": {
+        "url": "file://validation/tests/targets/aslintRunner/index.html",
+        "what": "page with defects that ASLint reports"
+      }
+    },
+    {
+      "type": "test",
+      "which": "aslint",
+      "what": "run 5 of 5",
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "standardResult.instances.length",
+          ">",
+          0
+        ]
+      ]
+    }
+  ]
+}
