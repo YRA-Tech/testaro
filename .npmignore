@@ -28,6 +28,7 @@ watch/
 
 # Development configurations
 .vscode/
+.nvmrc
 
 # TypeScript sources. The package ships the emitted .js and .d.ts files. A consumer's tsc
 # resolves testaro/<module> to <module>.ts ahead of <module>.d.ts, and then type-checks
