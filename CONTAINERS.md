@@ -18,6 +18,8 @@ The tag of the base image in the `Dockerfile` (such as `mcr.microsoft.com/playwr
 
 However, to be sure that this works, check `https://mcr.microsoft.com/v2/playwright/tags/list` to determine whether an image for that version exists yet. If not and you want to run Testaro containerized, pin the version in `package.json` to the last version for which a base image exists and use that version in `Dockerfile`, too.
 
+The base image also contains a Node.js version, which is not always the one in `.nvmrc`. The `Dockerfile` replaces it with the official Node.js build of the `.nvmrc` version and checks the download against the SHA-256 sums that `https://nodejs.org/dist/v<version>/SHASUMS256.txt` publishes. When `.nvmrc` changes, change the version and the sums in the `Dockerfile`, too. The CI validation job runs in the same base image and uses `actions/setup-node` to get the `.nvmrc` version.
+
 ## The Chromium sandbox
 
 Chromium’s sandbox requires unprivileged user-namespace cloning, which the default Docker seccomp policy blocks (and which some hardened hosts prohibit even outside containers). There are two ways to run:

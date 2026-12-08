@@ -20,6 +20,27 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends openjdk-17-jre-headless unzip \
   && rm -rf /var/lib/apt/lists/*
 
+# Replace the Node.js of the base image (the NodeSource nodejs package, 26.13.0
+# in v1.64.1-noble) with the official Node.js build of the version in .nvmrc.
+# The SHA-256 sums are those of https://nodejs.org/dist/v26.14.0/SHASUMS256.txt;
+# when .nvmrc changes, change the version and both sums here, too. The base
+# image already has libatomic1, which the official build needs.
+RUN set -eu; \
+  nodeVersion=26.14.0; \
+  case "$(dpkg --print-architecture)" in \
+    amd64) nodeArch=x64; nodeSha256=a7fa9204c3f21869de0e3e6658ad8fbd119ade99de373d5791c3b72a7f34341c ;; \
+    arm64) nodeArch=arm64; nodeSha256=206121672327663b8b41d73a3a72bd412f4e5d336aad55cbdb3abe4af06787c7 ;; \
+    *) echo "No official Node.js build for this architecture" >&2; exit 1 ;; \
+  esac; \
+  tarball="node-v${nodeVersion}-linux-${nodeArch}.tar.gz"; \
+  curl -fsSLo "/tmp/${tarball}" "https://nodejs.org/dist/v${nodeVersion}/${tarball}"; \
+  echo "${nodeSha256}  /tmp/${tarball}" | sha256sum -c -; \
+  apt-get purge -y nodejs; \
+  tar -xzf "/tmp/${tarball}" -C /usr/local --strip-components=1 --no-same-owner; \
+  rm "/tmp/${tarball}"; \
+  test "$(node --version)" = "v${nodeVersion}"; \
+  npm --version
+
 # Run as the unprivileged user provided by the Playwright base image.
 USER pwuser
 WORKDIR /home/pwuser/testaro
