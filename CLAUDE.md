@@ -23,6 +23,9 @@ npm run tests
 # Validate the request headers that launches add (optionally name the browser types)
 npm run headers
 
+# Validate how launches retry after refusals and other failures (needs all 3 browser types)
+npm run refusals
+
 # Run a job from JOBDIR/todo (optionally prefix-match by timestamp)
 node call run [jobIDStart]
 
@@ -87,7 +90,7 @@ Key variables:
 - `NETWATCH_URL_JOB`/`NETWATCH_URL_REPORT`/`NETWATCH_AUTH_TYPE`/`NETWATCH_WORKER_ID`/`NETWATCH_WORKER_SECRET` — server polling configuration
 - `TIMEOUT_MULTIPLIER` — scales all per-tool time limits (default 1)
 - `LAUNCH_RETRY_ALLOWANCE` — most by which time lost to launch retries extends a test act's time limit, as a multiple of the limit (default 1; 0 turns it off) (`procs/config.ts`)
-- `NAV_WAIT_UNTIL`/`NAV_TIMEOUT`/`NAV_FAIL_FAST_4XX`/`NAV_ROTATE_BROWSERS`, `SCANNER_ID`, `PRESCAN_SCROLL`, `TESTARO_RULE_RETRIES` — deployment defaults that job properties (`navigation`, `scannerId`, `scroll`, `browserChannel`; `retries` on test acts) override (`procs/config.ts`). (`QUALWEB_STEALTH`/`QUALWEB_ADBLOCK` and a `qualWeb` act's `stealth`/`adBlock` no longer have any effect: qualWeb runs in the page under test.)
+- `NAV_WAIT_UNTIL`/`NAV_TIMEOUT`/`NAV_FAIL_FAST_4XX`/`NAV_ROTATE_BROWSERS`/`NAV_SKIP_AFTER_BLOCKED_ACTS`/`NAV_CARRY_RELAXED_WAIT`, `SCANNER_ID`, `PRESCAN_SCROLL`, `TESTARO_RULE_RETRIES` — deployment defaults that job properties (`navigation`, `scannerId`, `scroll`, `browserChannel`; `retries` on test acts) override (`procs/config.ts`). (`QUALWEB_STEALTH`/`QUALWEB_ADBLOCK` and a `qualWeb` act's `stealth`/`adBlock` no longer have any effect: qualWeb runs in the page under test.)
 
 ## Code style
 

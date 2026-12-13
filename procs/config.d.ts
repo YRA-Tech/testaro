@@ -5,6 +5,8 @@ export interface Navigation {
     timeout: number;
     failFast4xx: boolean;
     rotateBrowsers: boolean;
+    skipAfterBlockedActs: number;
+    carryRelaxedWait: boolean;
 }
 export interface ProxyLaunchOptions {
     proxy?: {

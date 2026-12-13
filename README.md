@@ -140,7 +140,7 @@ This makes the instance match the remote branch it tracks exactly, even if that 
 
 The `.env` file stores your decisions about the environment in which Testaro runs. The variables that can be defined there are documented in the `env.example` file.
 
-Deployment options let an operator set a fleet-wide policy that a job can override: the load state and time limit a navigation waits for, whether a 4xx response ends launch retries at once, and whether a launch that keeps failing moves on to the other browser types (`NAV_WAIT_UNTIL`, `NAV_TIMEOUT`, `NAV_FAIL_FAST_4XX`, `NAV_ROTATE_BROWSERS`, or a job's `navigation` property); a scanner identity sent as the `X-YRA-Scanner` request header to the site being tested (`SCANNER_ID` or a job's `scannerId`; it goes with the navigations of the page, including their redirects, and with the requests the page makes to its own origin, and not with requests to other origins, where it would make the browser block web fonts and `fetch` calls); a full-page scroll after navigation so lazily loaded content is present (`PRESCAN_SCROLL` or a job's `scroll`); a branded Chromium channel (a job's `browserChannel`); launch retries per rule of the `testaro` tool (`TESTARO_RULE_RETRIES` or a `testaro` test act's `retries`); and which rule engine the `ibm` tool runs (`IBM_ENGINE`: `archive`, the default, for the rule archive IBM deploys, which can lag the npm package; or `package`, for the engine released with the installed `accessibility-checker`, which IBM's published ACT report describes). The defaults keep the behavior of earlier versions.
+Deployment options let an operator set a fleet-wide policy that a job can override: the load state and time limit a navigation waits for, whether a failure that no retry or other browser type can change ends launch retries at once, whether a launch that keeps failing moves on to the other browser types, after how many consecutive acts that Cloudflare blocks the job stops launching, and whether a looser load state that a launch needed is carried forward to the job's later launches (`NAV_WAIT_UNTIL`, `NAV_TIMEOUT`, `NAV_FAIL_FAST_4XX`, `NAV_ROTATE_BROWSERS`, `NAV_SKIP_AFTER_BLOCKED_ACTS`, `NAV_CARRY_RELAXED_WAIT`, or a job's `navigation` property; see [Refusals and retries](#refusals-and-retries)); a scanner identity sent as the `X-YRA-Scanner` request header to the site being tested (`SCANNER_ID` or a job's `scannerId`; it goes with the navigations of the page, including their redirects, and with the requests the page makes to its own origin, and not with requests to other origins, where it would make the browser block web fonts and `fetch` calls); a full-page scroll after navigation so lazily loaded content is present (`PRESCAN_SCROLL` or a job's `scroll`); a branded Chromium channel (a job's `browserChannel`); launch retries per rule of the `testaro` tool (`TESTARO_RULE_RETRIES` or a `testaro` test act's `retries`); and which rule engine the `ibm` tool runs (`IBM_ENGINE`: `archive`, the default, for the rule archive IBM deploys, which can lag the npm package; or `package`, for the engine released with the installed `accessibility-checker`, which IBM's published ACT report describes). The defaults keep the behavior of earlier versions.
 
 ## Jobs
 
@@ -186,14 +186,20 @@ Here is a sample job, showing properties that you can set:
   scroll: false, // Optional. Scroll the full page after navigation so lazily loaded content
                  // is present before tools run (default PRESCAN_SCROLL, else false).
   navigation: { // Optional. Load state to wait for (networkidle, load, or domcontentloaded),
-                // time limit in ms, whether a 4xx response ends launch retries at once, and
-                // whether a launch that keeps failing moves on to the other browser types
+                // time limit in ms, whether a failure that no retry or other browser type
+                // can change ends launch retries at once, whether a launch that keeps
+                // failing moves on to the other browser types, after how many consecutive
+                // acts blocked by Cloudflare the job stops launching (0 for never), and
+                // whether a looser load state that a launch needed is used by later launches
                 // (defaults NAV_WAIT_UNTIL, NAV_TIMEOUT, NAV_FAIL_FAST_4XX,
-                // NAV_ROTATE_BROWSERS, else networkidle, 10000, false, true).
+                // NAV_ROTATE_BROWSERS, NAV_SKIP_AFTER_BLOCKED_ACTS, NAV_CARRY_RELAXED_WAIT,
+                // else networkidle, 10000, false, true, 0, false).
     waitUntil: 'load',
     timeout: 30000,
     failFast4xx: true,
-    rotateBrowsers: false
+    rotateBrowsers: false,
+    skipAfterBlockedActs: 2,
+    carryRelaxedWait: true
   },
   creationTimeStamp: '241229T0537', // When job was created
   executionTimeStamp: '250110T1200', // When job will be ready to be performed
@@ -234,6 +240,25 @@ Here is a sample job, showing properties that you can set:
 The `device` property lets you choose among [about 125 devices recognized by Playwright](https://github.com/microsoft/playwright/blob/main/packages/playwright-core/src/server/deviceDescriptorsSource.json).
 
 The `browserID` property dictates the first browser type that Testaro uses for its requests. When requests with that browser type are repeatedly rejected, Testaro switches to a different browser type and also replaces the `browserID` property of the job with that new browser type. Targets and their edge-management platforms often block requests from one browser type but not another, so switching browser types can make a job succeed instead of failing or make it finish quickly instead of slowly. A job whose browser type must not change (it was chosen on purpose, or the caller tries other browser types itself) sets `navigation.rotateBrowsers` to `false`, or the deployment sets `NAV_ROTATE_BROWSERS=false`: retries in the specified browser type still happen, and when they are exhausted the launch fails with its reason. The device options of the job (`device.windowOptions`, including the user agent) are not changed when the browser type is, so a caller that needs them to match the browser should switch browser types itself.
+
+#### Refusals and retries
+
+A launch that fails is retried, and how depends on why it failed (#252). Testaro does not read error messages to decide this; it records the kind of each failure, the HTTP status, and, for a 403 response, which edge platform refused the visit, judged from the response headers:
+
+- `cloudflareChallenge`: a Cloudflare challenge (`cf-mitigated: challenge`)
+- `cloudflareBlock`: a 403 response through Cloudflare without a challenge (`server: cloudflare` or a `cf-ray` header). The site itself may have sent it.
+- `akamai`: a 403 response from Akamai (`x-akamai-transformed`)
+- `other`: any other 403 response
+
+Cloudflare refusals have not been seen to change on a retry, so after one the launch does not retry in the same browser type or wait, but goes on to the next browser type, if any. Other failures get the retries in the same browser type, 1 second apart, before the launch goes on to the next browser type, because Akamai and other refusals have been seen to change within seconds.
+
+With `navigation.failFast4xx` (or `NAV_FAIL_FAST_4XX`) true, a launch stops at once, without retries or other browser types, after a failure that neither can change: a host that cannot be resolved, a 401 response asking for authentication, or a 404, 410, or 451 response. Despite the option's name, other 4xx responses, including 403, are retried as described above.
+
+With `navigation.skipAfterBlockedActs` (or `NAV_SKIP_AFTER_BLOCKED_ACTS`) set to a positive number, once that many consecutive acts have had launches that every browser type tried and Cloudflare refused in the same way, the job stops launching: each later launch fails at once, without a request to the target. The default, 0, never stops.
+
+With `navigation.carryRelaxedWait` (or `NAV_CARRY_RELAXED_WAIT`) true, once a launch succeeds only with a looser load state after a timeout, the job's later launches start with that state instead of timing out first. The default is false.
+
+A failed launch records its facts in the `launchFailure` property of the data of the test act it serves (see [Act data](#act-data)), and the logs show the rejection data of each 403 response.
 
 The act types and their options are documented in the `etc` property of the [actSpecs.js](actSpecs.js) object and in the [actSpecs-doc.md](actSpecs-doc.md) file.
 
@@ -358,7 +383,7 @@ A report is a job with information about the results of the performance of the j
 
 As Testaro performs a job, information about the job as a whole is inserted into the job. That information is organized into one, two, or three properties:
 
-- `jobData`: Facts about the performance of the job
+- `jobData`: Facts about the performance of the job, including, if so configured, whether the job stopped launching because Cloudflare blocked the target (`blocked`) and the looser load state that later launches start with (`relaxWait`) (see [Refusals and retries](#refusals-and-retries))
 - `catalog`: A collection of data about the HTML elements of the target that are relevant to any test failures
 - `images`: A collection of page images captured during the job
 
@@ -424,7 +449,7 @@ As Testaro performs the acts of a job, information about the result of each act 
 
 - `startTime`: When Testaro began to perform the act
 - `actualURL`: The tested URL (different from the target URL if the request was redirected)
-- `data`: Data generated by the rule engine
+- `data`: Data generated by the rule engine. If the act was prevented because its launch failed, `data.launchFailure` records the facts of the failure: its kind (`failureKind`: `timeout`, `unresolvableHost`, `status`, `redirect`, `captcha`, `replay`, `blocked`, or `other`), any HTTP `status`, any `refusalClass`, the browser types tried (`browserIDs`), the number of `attempts`, and, for a 403 response, its `rejectionData`: the edge-platform headers, the response headers with the values of any cookies removed, the user agent sent, and the title and start of the text of the refusal page, with IP addresses masked
 - `result`: Result of the testing by the rule engine
 
 The `result` property is an object with one or two (depending on the value of `standard`, as described above) subproperties:

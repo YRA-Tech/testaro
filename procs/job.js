@@ -375,10 +375,12 @@ const isValidJob = (job) => {
             || (navigation.waitUntil !== undefined && !config_1.waitStates.includes(navigation.waitUntil))
             || (navigation.timeout !== undefined && !(Number.isInteger(navigation.timeout) && navigation.timeout > 0))
             || (navigation.failFast4xx !== undefined && typeof navigation.failFast4xx !== 'boolean')
-            || (navigation.rotateBrowsers !== undefined && typeof navigation.rotateBrowsers !== 'boolean'))) {
+            || (navigation.rotateBrowsers !== undefined && typeof navigation.rotateBrowsers !== 'boolean')
+            || (navigation.skipAfterBlockedActs !== undefined && !(Number.isInteger(navigation.skipAfterBlockedActs) && navigation.skipAfterBlockedActs >= 0))
+            || (navigation.carryRelaxedWait !== undefined && typeof navigation.carryRelaxedWait !== 'boolean'))) {
             return {
                 isValid: false,
-                error: 'Bad job navigation (waitUntil networkidle, load, or domcontentloaded; timeout a positive integer; failFast4xx and rotateBrowsers booleans)'
+                error: 'Bad job navigation (waitUntil networkidle, load, or domcontentloaded; timeout a positive integer; failFast4xx, rotateBrowsers, and carryRelaxedWait booleans; skipAfterBlockedActs a nonnegative integer)'
             };
         }
         if (browserChannel !== undefined && !['bundled', 'chrome', 'msedge'].includes(browserChannel)) {

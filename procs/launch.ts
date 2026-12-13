@@ -17,6 +17,7 @@ import type {
 import {addError} from './error';
 import * as fs from 'fs';
 import * as path from 'path';
+import {lookup} from 'dns/promises';
 const {posix: posixPath} = require('path') as typeof import('path');
 const headedBrowser = process.env.HEADED_BROWSER === 'true';
 // Two flavors of Playwright:
@@ -49,11 +50,29 @@ import type {Act, BrowserID, Report} from '../types';
 
 // TYPES
 
+// The kind of a launch or navigation failure, for decisions about retrying (#252).
+export type FailureKind = 'timeout' | 'unresolvableHost' | 'status' | 'redirect' | 'captcha' | 'replay' | 'blocked' | 'other';
+// Which edge platform, if any, refused a navigation with a 403 response (#252).
+export type RefusalClass = 'cloudflareChallenge' | 'cloudflareBlock' | 'akamai' | 'other';
+// The structured facts about a failed navigation, which decide whether and how to retry.
+export interface NavFailure {
+  // What kind of failure it was.
+  failureKind?: FailureKind;
+  // The HTTP status of the response, if one arrived.
+  status?: number;
+  // For a 403 response, which edge platform, if any, refused the visit.
+  refusalClass?: RefusalClass;
+  // For a 401 response, whether it asked for authentication (a WWW-Authenticate header).
+  authChallenge?: boolean;
+  // For a 429 response, the seconds the server asked to wait.
+  retryAfterSeconds?: number;
+  // For a 403 response, diagnostic data about the refusal.
+  rejectionData?: Record<string, unknown>;
+}
 // The result of a navigation by goTo: success, or failure with the reason.
-export interface NavResult {
+export interface NavResult extends NavFailure {
   success: boolean;
   error?: string;
-  rejectionData?: Record<string, unknown>;
 }
 // The options of launch.
 export interface LaunchOptions {
@@ -80,14 +99,16 @@ export interface LaunchOptions {
   independentBrowser?: boolean;
 }
 // The options of launchOnce.
+// How far a launch attempt relaxes the load state it waits for, after failures.
+type RelaxWait = 'no' | 'partly' | 'fully';
 interface LaunchOnceOptions extends Omit<LaunchOptions, 'retries' | 'reportFailure'> {
   // How far to relax the load state waited for, after failures.
-  relaxWait?: 'no' | 'partly' | 'fully';
+  relaxWait?: RelaxWait;
   // Passed by launch but not read.
   priorTries?: boolean;
 }
 // The result of launchOnce.
-interface LaunchResult {
+interface LaunchResult extends NavFailure {
   success: boolean;
   error?: string;
   page?: Page;
@@ -297,6 +318,51 @@ const normalizeURL = (url: string | undefined) => {
     return undefined;
   }
 };
+// Returns which edge platform, if any, sent a 403 response, from its headers (with lower-case names, as Playwright gives them) (#252).
+export const classifyRefusal = (headers: Record<string, string>): RefusalClass => {
+  if ((headers['cf-mitigated'] || '').toLowerCase() === 'challenge') {
+    return 'cloudflareChallenge';
+  }
+  if ((headers['server'] || '').toLowerCase() === 'cloudflare' || headers['cf-ray']) {
+    return 'cloudflareBlock';
+  }
+  if (headers['x-akamai-transformed']) {
+    return 'akamai';
+  }
+  return 'other';
+};
+// Returns a text with its IPv4 and IPv6 addresses masked, because a refusal page may show the address of the worker, and reports may be published (#252).
+export const maskIPAddresses = (text: string): string => text
+.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[IP]')
+.replace(/\b(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}\b/gi, match => /[0-9a-f]/i.test(match) ? '[IP]' : match);
+// Returns the headers of a refusal for its diagnostic data, with only the names of any cookies, because their values may be credentials issued to the worker.
+const getRejectionHeaders = (headers: Record<string, string>): Record<string, string> => {
+  const safeHeaders = {...headers};
+  if (safeHeaders['set-cookie']) {
+    safeHeaders['set-cookie'] = safeHeaders['set-cookie']
+    .split('\n')
+    .map(cookie => cookie.split('=')[0].trim())
+    .join('; ');
+  }
+  return safeHeaders;
+};
+// Returns the kind of a navigation error that is not a response: a timeout, a host that cannot be resolved, or another failure. Whether a host can be resolved is checked directly, not inferred from the error message, which differs among browser types; behind a proxy, which resolves hosts itself, it is not checked.
+const getErrorKind = async (error: Error, url: string): Promise<FailureKind> => {
+  if (error.name === 'TimeoutError') {
+    return 'timeout';
+  }
+  if (/^https?:/.test(url) && ! (process.env.TESTARO_PROXY || '').trim()) {
+    try {
+      await lookup(new URL(url).hostname);
+    }
+    catch(lookupError) {
+      if ((lookupError as NodeJS.ErrnoException).code === 'ENOTFOUND') {
+        return 'unresolvableHost';
+      }
+    }
+  }
+  return 'other';
+};
 // Visits a URL and returns whether the visit succeeded and, if not, why not.
 export const goTo = async (
   report: Report, page: Page, url: string, timeout: number, waitUntil: WaitState
@@ -335,7 +401,9 @@ export const goTo = async (
         console.log(`ERROR: Visit to ${url} redirected to ${actualURL}`);
         return {
           success: false,
-          error: 'badRedirection'
+          error: 'badRedirection',
+          failureKind: 'redirect',
+          status: httpStatus
         };
       }
       // Otherwise, if the browser was redirected to a CAPTCHA barrier:
@@ -344,7 +412,9 @@ export const goTo = async (
         console.log(`ERROR: Visit to ${url} redirected to CAPTCHA barrier (${actualURL})`);
         return {
           success: false,
-          error: 'captchaBarrier'
+          error: 'captchaBarrier',
+          failureKind: 'captcha',
+          status: httpStatus
         };
       }
       // Otherwise, i.e. if no prohibited redirection occurred:
@@ -359,25 +429,37 @@ export const goTo = async (
     }
     // Otherwise, if the response status was prohibition:
     else if (httpStatus === 403) {
-      // Log this.
-      console.log(`ERROR: Visit to ${url} prohibited (status 403)`);
-      // Collect diagnostic data from the response.
+      // Collect diagnostic data from the response and classify the refusal.
       let rejectionData: Record<string, unknown> = {status: 403};
+      let refusalClass: RefusalClass = 'other';
       try {
         const headers = await response!.allHeaders();
+        refusalClass = classifyRefusal(headers);
+        rejectionData.refusalClass = refusalClass;
         rejectionData.server = headers['server'] || '';
         rejectionData.cfRay = headers['cf-ray'] || '';
         rejectionData.via = headers['via'] || '';
         rejectionData.xAkamai = headers['x-akamai-transformed'] || '';
         rejectionData.xSucuri = headers['x-sucuri-id'] || '';
         rejectionData.xWaf = headers['x-waf-event-info'] || '';
-        rejectionData.headers = headers;
+        // The user agent actually sent, and the title and start of the text of the refusal page, which may name the refusing service and a reference number (#252).
+        rejectionData.userAgent = (await response!.request().allHeaders())['user-agent'] || '';
+        rejectionData.title = maskIPAddresses(await page.title());
+        const pageText = await page.evaluate(() => document.body?.innerText || '');
+        rejectionData.text = maskIPAddresses(pageText.replace(/\s+/g, ' ').trim()).slice(0, 500);
+        rejectionData.headers = getRejectionHeaders(headers);
       }
       catch {}
+      // Log this with the data.
+      console.log(`ERROR: Visit to ${url} prohibited (status 403, refusal class ${refusalClass})`);
+      console.log(`Rejection data: ${JSON.stringify(rejectionData, null, 2)}`);
       // Return the prohibition and the data.
       return {
         success: false,
         error: 'status403',
+        failureKind: 'status',
+        status: 403,
+        refusalClass,
         rejectionData
       };
     }
@@ -396,7 +478,10 @@ export const goTo = async (
       );
       return {
         success: false,
-        error: `status429/retryAfterSeconds=${waitSeconds}`
+        error: `status429/retryAfterSeconds=${waitSeconds}`,
+        failureKind: 'status',
+        status: 429,
+        retryAfterSeconds: waitSeconds
       };
     }
     // Otherwise, if the response status was a suspension:
@@ -405,7 +490,9 @@ export const goTo = async (
       console.log(`ERROR: Visit to ${url} suspended (status 202)`);
       return {
         success: false,
-        error: 'status202'
+        error: 'status202',
+        failureKind: 'status',
+        status: 202
       };
     }
     // Otherwise, i.e. if the response status was otherwise abnormal:
@@ -414,7 +501,10 @@ export const goTo = async (
       report.jobData!.visitRejectionCount!++;
       return {
         success: false,
-        error: `ERROR: Visit to ${url} got status ${httpStatus}`
+        error: `ERROR: Visit to ${url} got status ${httpStatus}`,
+        failureKind: 'status',
+        status: httpStatus,
+        ...(httpStatus === 401 ? {authChallenge: Boolean(response!.headers()['www-authenticate'])} : {})
       };
     }
   }
@@ -424,7 +514,8 @@ export const goTo = async (
     }
     return {
       success: false,
-      error: `ERROR visiting ${url} (${(error as Error).message.slice(0, 200)})`
+      error: `ERROR visiting ${url} (${(error as Error).message.slice(0, 200)})`,
+      failureKind: await getErrorKind(error as Error, url)
     };
   }
 };
@@ -520,6 +611,8 @@ const launchOnce = async (opts: LaunchOnceOptions): Promise<LaunchResult> => {
   let browser: Browser | undefined, browserContext: BrowserContext | undefined;
   let closedPage: Page | undefined, closedContext: BrowserContext | undefined, closedBrowser: Browser | undefined;
   let cleanupPromise = Promise.resolve();
+  // The structured facts about a failure, if the launch fails, returned with its message.
+  let failure: NavFailure = {};
   const cleanupResources = () => {
     cleanupPromise = cleanupPromise.catch(() => {}).then(async () => {
       if (page && page !== closedPage) {
@@ -813,7 +906,15 @@ const launchOnce = async (opts: LaunchOnceOptions): Promise<LaunchResult> => {
           // Required here, not imported: actDo requires this module (issue #73, hazard 2).
           const {replayActs} = require('./actDo') as typeof import('./actDo');
           const {getDomDigest} = require('./checkpoint') as typeof import('./checkpoint');
-          const replayResult = await replayActs(page, report, checkpoint);
+          let replayResult: Awaited<ReturnType<typeof replayActs>>;
+          try {
+            replayResult = await replayActs(page, report, checkpoint);
+          }
+          // A replay failure is deterministic: mark it so that it is not retried.
+          catch(error) {
+            failure = {failureKind: 'replay'};
+            throw error;
+          }
           page = replayResult.page;
           const digest = await getDomDigest(page);
           act.data ??= {};
@@ -849,12 +950,11 @@ const launchOnce = async (opts: LaunchOnceOptions): Promise<LaunchResult> => {
       }
       // Otherwise, i.e. if the navigation failed:
       else {
-        const {rejectionData} = navResult;
-        const addendum = rejectionData
-          ? ` (rejection data: ${JSON.stringify(rejectionData, null, 2)})`
-          : '';
+        // Keep the structured facts about the failure (goTo has logged any rejection data).
+        const {failureKind, status, refusalClass, authChallenge, retryAfterSeconds, rejectionData} = navResult;
+        failure = {failureKind, status, refusalClass, authChallenge, retryAfterSeconds, rejectionData};
         // Throw an error.
-        throw new Error(`Navigation failed: ${navResult.error}${addendum}`);
+        throw new Error(`Navigation failed: ${navResult.error}${refusalClass ? ` (${refusalClass})` : ''}`);
       }
     }
     // If the browser and page creation and navigation threw an error:
@@ -862,10 +962,12 @@ const launchOnce = async (opts: LaunchOnceOptions): Promise<LaunchResult> => {
       signal?.removeEventListener('abort', onAbort);
       // Close any browser resources created by this launch.
       await cleanupResources();
-      // Return the error.
+      // Return the error with any structured facts about it.
       return {
         success: false,
-        error: (error as Error).message
+        error: (error as Error).message,
+        ...failure,
+        failureKind: failure.failureKind ?? 'other'
       };
     }
     if (signal?.aborted) {
@@ -906,6 +1008,29 @@ const reportRetryTime = (ms: number) => {
     }
     catch {
       // A listener error is not the launch's concern.
+    }
+  }
+};
+// The load state relaxations of attempts, from strictest to loosest.
+const relaxations: RelaxWait[] = ['no', 'partly', 'fully'];
+// Returns whether a failed attempt was a Cloudflare refusal, which neither a retry in the same browser type nor waiting has been seen to change (#252).
+const isCloudflareRefusal = (result?: NavFailure): boolean => ['cloudflareChallenge', 'cloudflareBlock'].includes(result?.refusalClass ?? '');
+// Returns whether a failed attempt failed in a way that no retry or other browser type can change: a host that cannot be resolved, a request for authentication, or a page that does not exist or is legally unavailable.
+const isBrowserIndependent = (result: NavFailure): boolean => result.failureKind === 'unresolvableHost'
+|| (result.failureKind === 'status' && (
+  [404, 410, 451].includes(result.status as number) || (result.status === 401 && Boolean(result.authChallenge))
+));
+// Records the structured facts about a failed launch on the test act it serves, if any, so that a consumer of the report need not read its error message (#252).
+const recordLaunchFailure = (
+  report: Report, actIndex: number | null, launchFailure: Record<string, unknown>
+) => {
+  const act = actIndex === null ? undefined : report.acts?.[actIndex];
+  if (act?.type === 'test') {
+    act.data ??= {};
+    if (typeof act.data === 'object') {
+      act.data.launchFailure = Object.fromEntries(
+        Object.entries(launchFailure).filter(([, value]) => value !== undefined)
+      );
     }
   }
 };
@@ -955,162 +1080,203 @@ export const launch = async (opts: LaunchOptions = {}): Promise<Page | null> => 
   // If the report is valid:
   const jobValidation = isValidJob(report);
   if (jobValidation.isValid) {
-    // Try to launch a browser and navigate to the specified URL.
-    let launchResult = await launchOnceTimed(
-      {
-        relaxWait: 'no',
-        priorTries: false,
-        report,
-        actIndex,
-        tempBrowserID,
-        tempURL,
-        headEmulation,
-        xPathNeed,
-        needsAccessibleName,
-        contextOverrides,
-        replay,
-        beforeReplay,
-        independentBrowser,
-        signal
+    const navigation = getNavigation(report);
+    const {jobData} = report;
+    // If the job has stopped launching because the target is blocked (#252):
+    if (jobData?.blocked) {
+      const {refusalClass, afterAct} = jobData.blocked;
+      const message = `Launch skipped: the target refused every browser type (${refusalClass}) in consecutive acts through act ${afterAct}`;
+      // If the launch serves the act, report this; otherwise only log it.
+      if (reportFailure) {
+        addError(true, actIndex === null ? true : abortAssertively, report, actIndex, message);
+        recordLaunchFailure(report, actIndex, {
+          failureKind: 'blocked', refusalClass, browserIDs: [], attempts: 0
+        });
       }
-    );
-    if (signal?.aborted) {
-      await browserClose(launchResult.page);
+      else {
+        console.log(`ERROR: ${message}`);
+      }
       return null;
     }
-    // If the launch and navigation succeeded:
-    if (launchResult.success) {
-      // Return the page.
-      return launchResult.page!;
-    }
-    // Otherwise, i.e. if the launch or navigation failed:
-    else {
-      const navigation = getNavigation(report);
-      // The other browser types, to be tried in turn once retries are exhausted, unless the job or the deployment keeps the browser type that was specified (navigation.rotateBrowsers or NAV_ROTATE_BROWSERS false).
-      let unusedBrowserIDs = navigation.rotateBrowsers
-        ? ['chromium', 'webkit', 'firefox'].filter(id => id !== tempBrowserID)
-        : [];
-      let {error} = launchResult as {error: string};
-      // A checkpoint replay failure is deterministic: do not retry it.
-      let retriesLeft = error.includes('checkpoint replay failed') ? 0 : retries;
-      // If configured (job navigation.failFast4xx or NAV_FAIL_FAST_4XX), a 4xx response other
-      // than 408 (request timeout) and 429 (rate limited) is a definitive refusal (firewall
-      // block, authentication wall): retrying and switching browsers cannot change it and, under
-      // the testaro tool's per-rule relaunch, compounds into long hangs. Stop at once.
-      const navStatus = Number((/status(\d{3})/.exec(error) || [])[1]);
-      if (
-        navigation.failFast4xx
-        && navStatus >= 400 && navStatus < 500 && navStatus !== 408 && navStatus !== 429
-      ) {
-        retriesLeft = 0;
-        unusedBrowserIDs = [];
+    // The browser types to try in turn: the specified one, followed, if a browser type was specified, retries are allowed, and the job or the deployment does not keep the browser type (navigation.rotateBrowsers or NAV_ROTATE_BROWSERS false), by the others.
+    const browserIDs: (BrowserID | '')[] = tempBrowserID && retries && navigation.rotateBrowsers
+      ? [tempBrowserID, ...(['chromium', 'webkit', 'firefox'] as BrowserID[]).filter(id => id !== tempBrowserID)]
+      : [tempBrowserID];
+    // The relaxation with which the first attempt starts: none, unless the job carries a looser one from an earlier launch (#252).
+    const startRelax: RelaxWait = navigation.carryRelaxedWait && jobData?.relaxWait ? jobData.relaxWait : 'no';
+    const triedBrowserIDs: (BrowserID | '')[] = [];
+    const failures: LaunchResult[] = [];
+    let attemptCount = 0;
+    let hadTimeout = false;
+    let stopReason = '';
+    let lastResult: LaunchResult = {success: false, error: 'no attempt'};
+    // For each browser type to try:
+    browserLoop: for (const [browserIndex, browserID] of browserIDs.entries()) {
+      // If it is not the first, change to it.
+      if (browserIndex) {
+        // Unless the browser type is a test act's own, which applies only to that act, change the job browser type too.
+        if (reportFailure && ! actOverridesBrowser) {
+          console.log(`NOTICE: Changing job browser type to ${browserID}`);
+          report.browserID = browserID as BrowserID;
+        }
+        else if (actOverridesBrowser) {
+          console.log(`NOTICE: Changing browser type of act ${actIndex} to ${browserID}`);
+        }
+        else {
+          console.log(`NOTICE: Changing browser type to ${browserID}`);
+        }
       }
-      // As long as retries remain, decrement the allowed retry count and:
-      while (retriesLeft) {
-        if (signal?.aborted) {
-          await browserClose(launchResult.page);
-          return null;
-        }
-        // Prepare to wait 1 second before a retry.
-        let waitSeconds = 1;
-        // If the error was a visit failure due to rate limiting:
-        if (error.includes('status429/retryAfterSeconds=')) {
-          const waitSecondsRequest = Number(error.replace(/^.+=|\)$/g, ''));
-          // If the requested wait is less than 10 seconds:
-          if (! Number.isNaN(waitSecondsRequest) && waitSecondsRequest < 10) {
-            // Change the wait to the requested one.
-            waitSeconds = waitSecondsRequest;
+      tempBrowserID = browserID;
+      triedBrowserIDs.push(browserID);
+      // The first browser type gets the first attempt and the retries; each other one gets as many attempts as there are retries.
+      const attemptLimit = browserIndex ? retries : retries + 1;
+      for (let attemptIndex = 0; attemptIndex < attemptLimit; attemptIndex++) {
+        const previous = failures[failures.length - 1];
+        // Unless this is the first attempt or follows a Cloudflare refusal, which waiting does not change, wait before it.
+        if (attemptCount && ! isCloudflareRefusal(previous)) {
+          // Wait 1 second, or any shorter time a rate-limiting server asked for.
+          let waitSeconds = 1;
+          const {retryAfterSeconds} = previous;
+          if (retryAfterSeconds !== undefined && retryAfterSeconds >= 0 && retryAfterSeconds < 10) {
+            waitSeconds = retryAfterSeconds;
           }
+          console.log(
+            `WARNING: Waiting ${waitSeconds} sec. before retrying (retries left: ${attemptLimit - attemptIndex})`
+          );
+          // Report the wait as lost time, and wait as specified.
+          reportRetryTime(1000 * waitSeconds);
+          await wait(1000 * waitSeconds, signal);
         }
-        // Report the wait.
-        console.log(
-          `WARNING: Waiting ${waitSeconds} sec. before retrying (retries left: ${retriesLeft--})`
-        );
-        // Report the wait as lost time, and wait as specified.
-        reportRetryTime(1000 * waitSeconds);
-        await wait(1000 * waitSeconds, signal);
         if (signal?.aborted) {
           return null;
         }
-        // Retry the launch and navigation.
-        launchResult = await launchOnceTimed(
-          {
-            relaxWait: retriesLeft === 0 ? 'fully' : 'partly',
-            report,
-            actIndex,
-            tempBrowserID,
-            tempURL,
-            headEmulation,
-            xPathNeed,
-            needsAccessibleName,
-            contextOverrides,
-            replay,
-            beforeReplay,
-            independentBrowser,
-            signal
-          }
-        );
+        // Relax the load state: not at all on the first attempt, partly on a later one, and fully on the last one in a browser type, but never less than the starting relaxation.
+        const stepRelax: RelaxWait = ! attemptCount
+          ? 'no'
+          : (attemptIndex === attemptLimit - 1 ? 'fully' : 'partly');
+        const relaxWait = relaxations[
+          Math.max(relaxations.indexOf(stepRelax), relaxations.indexOf(startRelax))
+        ];
+        // Try to launch a browser and navigate to the specified URL.
+        lastResult = await launchOnceTimed({
+          relaxWait,
+          priorTries: attemptCount > 0,
+          report,
+          actIndex,
+          tempBrowserID,
+          tempURL,
+          headEmulation,
+          xPathNeed,
+          needsAccessibleName,
+          contextOverrides,
+          replay,
+          beforeReplay,
+          independentBrowser,
+          signal
+        });
+        attemptCount++;
         if (signal?.aborted) {
-          await browserClose(launchResult.page);
+          await browserClose(lastResult.page);
           return null;
         }
         // If the launch and navigation succeeded:
-        if (launchResult.success) {
+        if (lastResult.success) {
+          if (jobData) {
+            // If it succeeded only with a looser load state after a timeout, record the looser state for the job's later launches (#252).
+            if (
+              hadTimeout
+              && relaxations.indexOf(relaxWait) > relaxations.indexOf(jobData.relaxWait ?? 'no')
+            ) {
+              jobData.relaxWait = relaxWait as 'partly' | 'fully';
+            }
+            // A launch serving the act ends any run of acts with blocked launches.
+            if (reportFailure) {
+              delete jobData.refusalStreak;
+            }
+          }
           // Return the page.
-          return launchResult.page!;
+          return lastResult.page!;
         }
-        // Otherwise, i.e. if the launch or navigation failed:
-        else {
-          error = launchResult.error!;
-          // Report this.
-          console.log(`WARNING: Retry failed (${error})`);
-          // A checkpoint replay failure is deterministic: stop retrying.
-          if (error.includes('checkpoint replay failed')) {
-            retriesLeft = 0;
-            break;
-          }
-          // If a browser type was specified, retries are exhausted, and browser types are not:
-          if (tempBrowserID && unusedBrowserIDs.length && ! retriesLeft) {
-            // Change the browser type.
-            tempBrowserID = unusedBrowserIDs.shift() as BrowserID;
-            // Unless the browser type is a test act's own, which applies only to that act, change the job browser type too.
-            if (reportFailure && ! actOverridesBrowser) {
-              console.log(`NOTICE: Changing job browser type to ${tempBrowserID}`);
-              report.browserID = tempBrowserID as BrowserID;
-            }
-            else if (actOverridesBrowser) {
-              console.log(`NOTICE: Changing browser type of act ${actIndex} to ${tempBrowserID}`);
-            }
-            else {
-              console.log(`NOTICE: Changing browser type to ${tempBrowserID}`);
-            }
-            // Reset the retries.
-            retriesLeft = retries;
-          }
+        // Otherwise, i.e. if the launch or navigation failed, report this.
+        failures.push(lastResult);
+        if (lastResult.failureKind === 'timeout') {
+          hadTimeout = true;
+        }
+        console.log(`WARNING: ${attemptCount === 1 ? 'First attempt' : 'Retry'} failed (${lastResult.error})`);
+        // If the failure is a checkpoint replay failure, which is deterministic, stop.
+        if (lastResult.failureKind === 'replay') {
+          stopReason = 'the checkpoint replay failed';
+          break browserLoop;
+        }
+        // If the job or the deployment so requires (navigation.failFast4xx or NAV_FAIL_FAST_4XX) and no retry or other browser type can change the failure, stop.
+        if (navigation.failFast4xx && isBrowserIndependent(lastResult)) {
+          stopReason = 'no retry or other browser type can change the failure';
+          break browserLoop;
+        }
+        // If the failure is a Cloudflare refusal, which no retry in the same browser type has been seen to change, go on to the next browser type, if any (#252).
+        if (isCloudflareRefusal(lastResult)) {
+          break;
         }
       }
-      // If the retries were finally exhausted:
-      if (! retriesLeft) {
-        const message =
-          `Launch or navigation failed; retries${navigation.rotateBrowsers ? ' and browser types' : ''} exhausted (${error})`;
-        // If the launch serves the act, report this and, if so configured, that the job
-        // was aborted; otherwise only log it, so the caller can attribute the failure.
-        if (reportFailure) {
-          addError(
-            true,
-            actIndex === null ? true : abortAssertively,
-            report,
-            actIndex,
-            message
-          );
-        }
-        else {
-          console.log(`ERROR: ${message}`);
-        }
-      }
-      // Return a failure.
-      return null;
     }
+    // Describe the failure.
+    const browserNames = triedBrowserIDs.map(id => id || report.browserID).join(', ');
+    const attemptsText = `${attemptCount} attempt${attemptCount === 1 ? '' : 's'} in ${browserNames}`;
+    const message = stopReason
+      ? `Launch or navigation failed; stopped after ${attemptsText}, because ${stopReason} (${lastResult.error})`
+      : `Launch or navigation failed; ${attemptsText} exhausted (${lastResult.error})`;
+    // If the launch serves the act:
+    if (reportFailure) {
+      // Report the failure and, if so configured, that the job was aborted.
+      addError(true, actIndex === null ? true : abortAssertively, report, actIndex, message);
+      const lastRejection = [...failures].reverse().find(failure => failure.rejectionData);
+      recordLaunchFailure(report, actIndex, {
+        failureKind: lastResult.failureKind,
+        status: lastResult.status,
+        refusalClass: lastResult.refusalClass,
+        browserIDs: triedBrowserIDs.map(id => id || report.browserID),
+        attempts: attemptCount,
+        rejectionData: lastRejection?.rejectionData
+      });
+      // If the launch serves an act and the job is recording runs of blocked acts (#252):
+      if (actIndex !== null && jobData) {
+        const refusalClasses = new Set(failures.map(failure => failure.refusalClass));
+        const [onlyClass] = refusalClasses;
+        // If every browser type was tried and every attempt got the same Cloudflare refusal:
+        if (
+          triedBrowserIDs.length === 3
+          && refusalClasses.size === 1
+          && (onlyClass === 'cloudflareChallenge' || onlyClass === 'cloudflareBlock')
+        ) {
+          // Add the act to the run of blocked acts, starting a run if this class is new.
+          const streak = jobData.refusalStreak?.refusalClass === onlyClass
+            ? jobData.refusalStreak
+            : {refusalClass: onlyClass, actIndexes: []};
+          if (! streak.actIndexes.includes(actIndex)) {
+            streak.actIndexes.push(actIndex);
+          }
+          jobData.refusalStreak = streak;
+          // If the run is long enough to stop launching (navigation.skipAfterBlockedActs or NAV_SKIP_AFTER_BLOCKED_ACTS), stop it.
+          const {skipAfterBlockedActs} = navigation;
+          if (skipAfterBlockedActs && streak.actIndexes.length >= skipAfterBlockedActs) {
+            jobData.blocked = {refusalClass: onlyClass, afterAct: actIndex};
+            console.log(
+              `NOTICE: The target refused every browser type (${onlyClass}) in acts ${streak.actIndexes.join(', ')}, so the job's later launches are skipped`
+            );
+          }
+        }
+        // Otherwise, the run of blocked acts, if any, ends.
+        else {
+          delete jobData.refusalStreak;
+        }
+      }
+    }
+    // Otherwise, only log it, so the caller can attribute the failure.
+    else {
+      console.log(`ERROR: ${message}`);
+    }
+    // Return a failure.
+    return null;
   }
   // Otherwise, i.e. if the report is invalid:
   else {

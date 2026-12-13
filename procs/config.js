@@ -42,17 +42,19 @@ exports.waitStates = ['networkidle', 'load', 'domcontentloaded'];
 // Defaults for navigation: the load state to wait for (NAV_WAIT_UNTIL; networkidle, the
 // historical default, never arrives on pages whose network never quiets, so a deployment may
 // prefer load), the time limit in ms (NAV_TIMEOUT), whether a 4xx response ends launch
-// retries at once (NAV_FAIL_FAST_4XX; a client error is a definitive refusal that retrying
-// and switching browsers cannot change), and whether a launch whose retries are exhausted
+// retries at once (NAV_FAIL_FAST_4XX; despite its name, it applies only to failures that no retry or other browser type can change: a host that cannot be resolved, 401 with an authentication request, 404, 410, and 451; a 403 is left to the refusal classes of launch, because some refusals change, #252), and whether a launch whose retries are exhausted
 // moves on to the other browser types (NAV_ROTATE_BROWSERS; true, the historical default,
 // gets a result from whichever browser can; false keeps the browser type that was specified,
-// for a caller that chose it on purpose or rotates browsers itself).
+// for a caller that chose it on purpose or rotates browsers itself), after how many consecutive acts whose launches every browser type tried and Cloudflare refused in the same way the job stops launching (NAV_SKIP_AFTER_BLOCKED_ACTS; 0, the historical behavior, never), and whether, once a launch succeeds only with a looser load state after a timeout, the job's later launches start with that state (NAV_CARRY_RELAXED_WAIT; false, the historical behavior) (#252).
 const navTimeout = Number.parseInt(process.env.NAV_TIMEOUT);
+const skipAfterBlockedActs = Number.parseInt(process.env.NAV_SKIP_AFTER_BLOCKED_ACTS);
 const navigationDefaults = {
     waitUntil: exports.waitStates.includes(process.env.NAV_WAIT_UNTIL) ? process.env.NAV_WAIT_UNTIL : 'networkidle',
     timeout: navTimeout > 0 ? navTimeout : 10000,
     failFast4xx: (0, exports.envFlag)('NAV_FAIL_FAST_4XX'),
-    rotateBrowsers: (0, exports.envFlag)('NAV_ROTATE_BROWSERS', true)
+    rotateBrowsers: (0, exports.envFlag)('NAV_ROTATE_BROWSERS', true),
+    skipAfterBlockedActs: skipAfterBlockedActs > 0 ? skipAfterBlockedActs : 0,
+    carryRelaxedWait: (0, exports.envFlag)('NAV_CARRY_RELAXED_WAIT')
 };
 // Returns the navigation options of a job: its navigation property over the defaults.
 const getNavigation = (report) => {
@@ -65,7 +67,13 @@ const getNavigation = (report) => {
         failFast4xx: typeof own.failFast4xx === 'boolean' ? own.failFast4xx : navigationDefaults.failFast4xx,
         rotateBrowsers: typeof own.rotateBrowsers === 'boolean'
             ? own.rotateBrowsers
-            : navigationDefaults.rotateBrowsers
+            : navigationDefaults.rotateBrowsers,
+        skipAfterBlockedActs: Number.isInteger(own.skipAfterBlockedActs) && own.skipAfterBlockedActs >= 0
+            ? own.skipAfterBlockedActs
+            : navigationDefaults.skipAfterBlockedActs,
+        carryRelaxedWait: typeof own.carryRelaxedWait === 'boolean'
+            ? own.carryRelaxedWait
+            : navigationDefaults.carryRelaxedWait
     };
 };
 exports.getNavigation = getNavigation;

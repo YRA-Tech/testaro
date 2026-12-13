@@ -81,3 +81,9 @@ jobs:
           # Firefox does not start when the home folder is not owned by the current user, which
           # is the case in a container job (GitHub sets HOME to /github/home).
           HOME: /root
+      # How launches retry after refusals and other failures, in all three browser types
+      # (issue #252). Once is enough, so only the last shard does it.
+      - run: npm run refusals
+        if: matrix.shard == 4
+        env:
+          HOME: /root

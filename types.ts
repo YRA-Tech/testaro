@@ -464,6 +464,8 @@ export interface Report {
     timeout?: number;
     failFast4xx?: boolean;
     rotateBrowsers?: boolean;
+    skipAfterBlockedActs?: number;
+    carryRelaxedWait?: boolean;
   };
   // Base64-encoded page images added by shoot with the report action.
   images?: string[];
@@ -501,6 +503,12 @@ export interface Report {
     prohibitedCount?: number;
     visitRejectionCount?: number;
     visitTimeoutCount?: number;
+    // The latest run of consecutive acts whose launches every browser type tried and Cloudflare refused in the same way (#252).
+    refusalStreak?: {refusalClass: string; actIndexes: number[]};
+    // Whether the job stopped launching because the target was blocked, the refusal class, and the act after which it stopped (#252).
+    blocked?: {refusalClass: string; afterAct: number};
+    // The looser load state with which a launch first succeeded after a timeout, with which later launches start if so configured (#252).
+    relaxWait?: 'partly' | 'fully';
     preventions?: Partial<Record<ToolID, unknown>>;
     toolTimes?: Partial<Record<ToolID, number>>;
     // The key presses performed and the amount of text read by interaction acts.
