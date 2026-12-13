@@ -9,12 +9,15 @@
   SPDX-License-Identifier: MIT
 */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getProxyLaunchOptions = exports.qualWebDefaults = exports.ruleLaunchRetries = exports.getScroll = exports.getScannerId = exports.getNavigation = exports.waitStates = exports.envFlag = exports.applyMultiplier = void 0;
+exports.getProxyLaunchOptions = exports.qualWebDefaults = exports.ruleLaunchRetries = exports.getScroll = exports.getScannerId = exports.getNavigation = exports.waitStates = exports.envFlag = exports.launchRetryAllowance = exports.applyMultiplier = void 0;
 // Amount to multiply by specified time limits (normally 1) to adapt to network/site speed.
 const timeoutMultiplier = Number.parseFloat(process.env.TIMEOUT_MULTIPLIER) || 1;
 // Multiplies a time limit by the configured amount.
 const applyMultiplier = (baseTimeout) => Math.round(baseTimeout * timeoutMultiplier);
 exports.applyMultiplier = applyMultiplier;
+// The most by which the time limit of a test act is extended for the time its launches lose to failed attempts and the waits before retries, as a multiple of the limit (LAUNCH_RETRY_ALLOWANCE; default 1, so a limit can at most double; 0 turns the extension off) (#253).
+const retryAllowance = Number.parseFloat(process.env.LAUNCH_RETRY_ALLOWANCE);
+exports.launchRetryAllowance = Number.isFinite(retryAllowance) && retryAllowance >= 0 ? retryAllowance : 1;
 // Returns whether an environment variable is set to a true value (true, 1, yes, on) or a false
 // one (false, 0, no, off), or the default if it is unset or set to anything else. A mistyped
 // value therefore leaves a flag at its default instead of turning a default-true flag off.

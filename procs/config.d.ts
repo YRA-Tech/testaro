@@ -17,6 +17,7 @@ export interface ProxyLaunchOptions {
 }
 type JobOptions = Pick<Report, 'navigation' | 'scannerId' | 'scroll'> | null | undefined;
 export declare const applyMultiplier: (baseTimeout: number) => number;
+export declare const launchRetryAllowance: number;
 export declare const envFlag: (name: string, defaultValue?: boolean) => boolean;
 export declare const waitStates: WaitState[];
 export declare const getNavigation: (report: JobOptions) => Navigation;
