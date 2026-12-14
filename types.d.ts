@@ -369,6 +369,7 @@ export interface Report {
     imageColor?: number;
     imageScale?: number;
     stealth?: boolean;
+    catalogAncestors?: boolean;
     isolation?: IsolationLevel;
     browserChannel?: 'bundled' | 'chrome' | 'msedge';
     scannerId?: string;
