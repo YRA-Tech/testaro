@@ -177,6 +177,8 @@ Here is a sample job, showing properties that you can set:
                  // Chromium-specific). Defaults to true. Set false to opt
                  // out — useful for sites whose anti-bot heuristics react
                  // badly to stealth's patches.
+  catalogAncestors: true, // Optional. Also keep in the catalog the ancestors of each element it
+                          // keeps (default false; see the catalog section of the report).
   browserChannel: 'chrome', // Optional. Run an installed branded Chromium (chrome or msedge)
                             // instead of the bundled build; bundled or absent keeps the default.
   scannerId: 'MyScanner/1.0; +https://example.com/scanner', // Optional. Sent as the
@@ -404,6 +406,8 @@ Testaro uses the following techniques to make the rule engines calculate XPaths:
 
 By attaching a catalog entry to each reported element, Testaro allows an application that uses Testaro to tell users, for any particular HTML element, which rule engines ascribed violations of which rules to that element. An application could, for example, use a screenshot or a text-fragment link or could ask the user to paste the XPath into a browser developer tool.
 
+Before the report is completed, Testaro prunes the catalog: it keeps the entries that standard instances cite, and the entries of the headings of those, and deletes the others. If the job has a `catalogAncestors` property with `true` as its value, the catalog also keeps the ancestors of each entry that it keeps: the entries of the same checkpoint whose `pathID` is a step of that entry's `pathID`, such as `/html/body/main[1]` for `/html/body/main[1]/p[2]`. An application can then find, from the steps of an element's `pathID`, the elements that contain it, such as the component that the element is a part of. In 40 reports on real sites it would have added 44% more entries: elements share their ancestors. If `catalogAncestors` is omitted or `false`, the catalog is pruned as before this property existed.
+
 In some cases no catalog entry can be found. The reasons may include:
 
 - The element was dynamically created after the catalog was created.
@@ -478,7 +482,7 @@ When a job has two or more checkpoints, the report gains `flow`, the running lis
 
 Interaction acts can identify their elements by a `selector` property (any Playwright selector, such as `#name`, `text="Continue"`, or `role=button[name="Continue"]`) instead of an element type and text substring; a `text` act with `clear: true` replaces the input's value. With these, a recorded user path (a start URL and actions of the kinds a Playwright recording yields: `click`, `fill`, `select`, `navigate`, `wait`, `checkpoint`) converts directly into a job: `require('testaro/procs/userPath').getUserPathActs({startUrl, actions, testActs})` returns the acts, one per action, with each `checkpoint` action becoming a `checkpoint` act followed by a copy of each test act in `testActs`.
 
-When a checkpoint is created, the catalog entries of the previous checkpoint that none of its test acts cited are pruned at once, since no later test act can cite them, so a long flow does not accumulate every page state's catalog in the report that each test act reads.
+When a checkpoint is created, the catalog entries of the previous checkpoint that none of its test acts cited (and, with `catalogAncestors`, that are not ancestors of cited entries) are pruned at once, since no later test act can cite them, so a long flow does not accumulate every page state's catalog in the report that each test act reads.
 
 A `test` act may have a `scope` property. The default, `page`, tests the whole page of the act's checkpoint. With `changed`, the act tests only the subtrees that changed since the previous checkpoint (the `roots` of the structure diff, as CSS selectors), for the rules and tools that can be so restricted: the `testaro` rules declared element-local (`local: true` in `allRules`), `axe` (by its `include` context), and `surea11y` (by its context selector, the nearest common ancestor of the roots). Page-level `testaro` rules (heading order, landmarks, duplicate IDs, focus order, hover, motion, and others) and all other tools test the whole page whatever the scope, because any change can alter their verdicts. The act records `data.scope` (`requested`, `applied`, `reason`, `roots`, `pathIDs`, and for `testaro` the `localRules` and `pageRules`), so a reader can see what was and was not re-tested. The act is not scoped, and `jobData.warnings` says why, when there is no previous checkpoint, nothing changed, more than 50 subtrees changed, or the tool cannot restrict itself.
 

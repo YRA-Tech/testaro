@@ -354,6 +354,34 @@ const getCitedIndexes = (report: Report, checkpoint: number | null = null): Set<
   return citedElementIndexes;
 };
 /*
+  Adds to a set of catalog indexes the indexes of the ancestors of the entries it names: for each entry, the entries of the same checkpoint whose pathID is a step of its own, such as /html/body/main[1] for /html/body/main[1]/p[2]. An ancestor that the catalog lacks is skipped, and those above it are still added. Used when the job's catalogAncestors property is true, so that a report shows the elements that contain each reported element, such as the component that the element is a part of.
+*/
+const addAncestorIndexes = (catalog: Catalog, indexes: Set<string>): void => {
+  // Map the XPaths of each checkpoint to catalog indexes.
+  const indexOfPath = new Map<string, string>();
+  Object.keys(catalog).forEach(index => {
+    const {checkpoint, pathID} = catalog[index];
+    if (pathID) {
+      indexOfPath.set(`${checkpoint ?? 0} ${pathID}`, index);
+    }
+  });
+  // For each entry named in the set:
+  [...indexes].forEach(index => {
+    const {checkpoint, pathID} = catalog[index] ?? {};
+    if (pathID) {
+      const steps = pathID.split('/');
+      // For each of its ancestors, from its parent up to the html element:
+      for (let stepCount = steps.length - 1; stepCount > 1; stepCount--) {
+        const ancestorIndex = indexOfPath.get(`${checkpoint ?? 0} ${steps.slice(0, stepCount).join('/')}`);
+        // If the catalog has it, add its index to the set.
+        if (ancestorIndex !== undefined) {
+          indexes.add(ancestorIndex);
+        }
+      }
+    }
+  });
+};
+/*
   Prunes the entries of one checkpoint that no test act of that checkpoint cites, and drops
   its job-time XPath map. Called when the next checkpoint is created: test acts belong to the
   latest checkpoint, so no later act can cite the earlier one, and pruning it then bounds the
@@ -363,6 +391,10 @@ const getCitedIndexes = (report: Report, checkpoint: number | null = null): Set<
 export const pruneCheckpoint = (report: Report, checkpoint: number): number => {
   const {catalog} = report as Report & {catalog: Catalog};
   const cited = getCitedIndexes(report, checkpoint);
+  // If the job asks for the ancestors of the cited entries, keep them too.
+  if (report.catalogAncestors === true) {
+    addAncestorIndexes(catalog, cited);
+  }
   let prunedCount = 0;
   Object.keys(catalog).forEach(elementIndex => {
     if (catalog[elementIndex].checkpoint === checkpoint && ! cited.has(elementIndex)) {
@@ -381,13 +413,17 @@ export const pruneCatalog = (report: Report): void => {
   // The catalog always exists by pruning time (getCatalog ran at job start).
   const {catalog} = report as Report & {catalog: Catalog};
   const citedElementIndexes = getCitedIndexes(report);
+  // If the job asks for the ancestors of the cited entries, keep them too.
+  if (report.catalogAncestors === true) {
+    addAncestorIndexes(catalog, citedElementIndexes);
+  }
   // Delete the temporary job-time properties of the report.
   delete report.pathIDs;
   delete report.catalogNextIndex;
   delete report.activeCheckpoint;
   // For each element in the catalog:
   Object.keys(catalog).forEach(elementIndex => {
-    // If it is not cited by any instance or by any cited element:
+    // If it is not cited by any instance or by any cited element, and is not kept as an ancestor:
     if (! citedElementIndexes.has(elementIndex)) {
       // Delete it in the catalog.
       delete catalog[elementIndex];
