@@ -30,4 +30,5 @@ export declare const closeSharedBrowser: () => Promise<void>;
 export declare const browserClose: (page: Page | null | undefined) => Promise<void>;
 export declare const goTo: (report: Report, page: Page, url: string, timeout: number, waitUntil: WaitState) => Promise<NavResult>;
 export declare const preparePage: (page: Page, { xPathNeed, needsAccessibleName }?: Pick<LaunchOptions, 'xPathNeed' | 'needsAccessibleName'>) => Promise<void>;
+export declare const setRetryTimeListener: (listener: ((ms: number) => void) | null) => void;
 export declare const launch: (opts?: LaunchOptions) => Promise<Page | null>;

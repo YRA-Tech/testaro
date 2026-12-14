@@ -43,7 +43,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.launch = exports.preparePage = exports.goTo = exports.browserClose = exports.closeSharedBrowser = exports.getSharedBrowser = exports.setSharedBrowser = exports.wait = void 0;
+exports.launch = exports.setRetryTimeListener = exports.preparePage = exports.goTo = exports.browserClose = exports.closeSharedBrowser = exports.getSharedBrowser = exports.setSharedBrowser = exports.wait = void 0;
 const error_1 = require("./error");
 const fs = __importStar(require("fs"));
 const path = __importStar(require("path"));
@@ -828,8 +828,35 @@ const launchOnce = async (opts) => {
         page
     };
 };
+// The function, if any, to which a launch reports the time it loses to failed attempts and the waits before retries, so that the time limit of a test act can be extended by that time (#253).
+let retryTimeListener = null;
+// Sets or (with null) clears the function to which launches report their lost time.
+const setRetryTimeListener = (listener) => {
+    retryTimeListener = listener;
+};
+exports.setRetryTimeListener = setRetryTimeListener;
+// Reports lost time to the listener, if any, as soon as it is lost, so that a time limit is extended before it expires. A listener error is ignored, because it must not affect the launch.
+const reportRetryTime = (ms) => {
+    if (retryTimeListener && ms > 0) {
+        try {
+            retryTimeListener(ms);
+        }
+        catch {
+            // A listener error is not the launch's concern.
+        }
+    }
+};
 // Manages browser launching and navigating and returns a page.
 const launch = async (opts = {}) => {
+    // Makes an attempt and, if it fails, reports its duration as lost time.
+    const launchOnceTimed = async (onceOpts) => {
+        const attemptStart = Date.now();
+        const result = await launchOnce(onceOpts);
+        if (!result.success) {
+            reportRetryTime(Date.now() - attemptStart);
+        }
+        return result;
+    };
     let { tempBrowserID = '', tempURL = '' } = opts;
     const { report = {}, actIndex = 0, headEmulation = 'high', xPathNeed = 'script', needsAccessibleName = false, retries = 2, signal, 
     // Extra Playwright context options, passed through to launchOnce.
@@ -857,7 +884,7 @@ const launch = async (opts = {}) => {
     const jobValidation = (0, job_1.isValidJob)(report);
     if (jobValidation.isValid) {
         // Try to launch a browser and navigate to the specified URL.
-        let launchResult = await launchOnce({
+        let launchResult = await launchOnceTimed({
             relaxWait: 'no',
             priorTries: false,
             report,
@@ -921,13 +948,14 @@ const launch = async (opts = {}) => {
                 }
                 // Report the wait.
                 console.log(`WARNING: Waiting ${waitSeconds} sec. before retrying (retries left: ${retriesLeft--})`);
-                // Wait as specified.
+                // Report the wait as lost time, and wait as specified.
+                reportRetryTime(1000 * waitSeconds);
                 await (0, exports.wait)(1000 * waitSeconds, signal);
                 if (signal?.aborted) {
                     return null;
                 }
                 // Retry the launch and navigation.
-                launchResult = await launchOnce({
+                launchResult = await launchOnceTimed({
                     relaxWait: retriesLeft === 0 ? 'fully' : 'partly',
                     report,
                     actIndex,

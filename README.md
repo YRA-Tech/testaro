@@ -678,6 +678,8 @@ Some rule engines take apparently infinite time to perform their tests on some p
 
 To handle such fatal errors and stalls, Testaro runs the tests of each rule engine in a separate forked child process that executes the `procs/doTestAct.js` module. The parent process subjects each rule engine to a time limit and kills the child if the time limit expires.
 
+A time limit allows for the time a test act normally spends launching browsers and loading the page, but not for time lost when a launch must be retried: a navigation that times out, or a refusal by the site. So the time a launch loses to failed attempts and the waits before retries extends the act's time limit, up to a multiple of the limit set by `LAUNCH_RETRY_ALLOWANCE` (default 1, so a limit can at most double; 0 turns the extension off). This matters most for the `testaro` rule engine, which relaunches the page for each of its contaminating rules. A time-limit error then reports the extension, as in `Timed out at 260 seconds (200 plus 60 for launch retries)`.
+
 ### Activation
 
 Testing to determine what happens when a control or link is activated is straightforward, except in the context of a comprehensive set of tests of a single page. There, activating a control or link can change the page or navigate away from it, interfering with the remaining planned tests of the page.

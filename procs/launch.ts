@@ -892,8 +892,34 @@ const launchOnce = async (opts: LaunchOnceOptions): Promise<LaunchResult> => {
     page
   };
 };
+// The function, if any, to which a launch reports the time it loses to failed attempts and the waits before retries, so that the time limit of a test act can be extended by that time (#253).
+let retryTimeListener: ((ms: number) => void) | null = null;
+// Sets or (with null) clears the function to which launches report their lost time.
+export const setRetryTimeListener = (listener: ((ms: number) => void) | null) => {
+  retryTimeListener = listener;
+};
+// Reports lost time to the listener, if any, as soon as it is lost, so that a time limit is extended before it expires. A listener error is ignored, because it must not affect the launch.
+const reportRetryTime = (ms: number) => {
+  if (retryTimeListener && ms > 0) {
+    try {
+      retryTimeListener(ms);
+    }
+    catch {
+      // A listener error is not the launch's concern.
+    }
+  }
+};
 // Manages browser launching and navigating and returns a page.
 export const launch = async (opts: LaunchOptions = {}): Promise<Page | null> => {
+  // Makes an attempt and, if it fails, reports its duration as lost time.
+  const launchOnceTimed = async (onceOpts: LaunchOnceOptions): Promise<LaunchResult> => {
+    const attemptStart = Date.now();
+    const result = await launchOnce(onceOpts);
+    if (! result.success) {
+      reportRetryTime(Date.now() - attemptStart);
+    }
+    return result;
+  };
   let {tempBrowserID = '', tempURL = ''} = opts;
   const {
     report = {} as Report,
@@ -930,7 +956,7 @@ export const launch = async (opts: LaunchOptions = {}): Promise<Page | null> => 
   const jobValidation = isValidJob(report);
   if (jobValidation.isValid) {
     // Try to launch a browser and navigate to the specified URL.
-    let launchResult = await launchOnce(
+    let launchResult = await launchOnceTimed(
       {
         relaxWait: 'no',
         priorTries: false,
@@ -1000,13 +1026,14 @@ export const launch = async (opts: LaunchOptions = {}): Promise<Page | null> => 
         console.log(
           `WARNING: Waiting ${waitSeconds} sec. before retrying (retries left: ${retriesLeft--})`
         );
-        // Wait as specified.
+        // Report the wait as lost time, and wait as specified.
+        reportRetryTime(1000 * waitSeconds);
         await wait(1000 * waitSeconds, signal);
         if (signal?.aborted) {
           return null;
         }
         // Retry the launch and navigation.
-        launchResult = await launchOnce(
+        launchResult = await launchOnceTimed(
           {
             relaxWait: retriesLeft === 0 ? 'fully' : 'partly',
             report,
