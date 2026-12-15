@@ -447,6 +447,8 @@ export interface Report {
   imageScale?: number;
   // Whether Chromium runs stealth evasions (default true; Chromium only).
   stealth?: boolean;
+  // Whether the pruned catalog also keeps the ancestors of the entries it keeps (default false).
+  catalogAncestors?: boolean;
   // Where test acts run (default ISOLATION, else process).
   isolation?: IsolationLevel;
   // Branded Chromium channel to run instead of the bundled build (chrome or msedge).

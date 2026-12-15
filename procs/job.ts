@@ -328,6 +328,14 @@ export const isValidJob = (job: Record<string, unknown> | null | undefined): Job
         error: 'Bad job stealth (must be boolean if present)'
       };
     }
+    // `catalogAncestors` is optional. When true, the pruned catalog also keeps the ancestors of
+    // the entries it keeps (procs/catalog.ts). When present, it must be a boolean.
+    if (job.catalogAncestors !== undefined && typeof job.catalogAncestors !== 'boolean') {
+      return {
+        isValid: false,
+        error: 'Bad job catalogAncestors (must be boolean if present)'
+      };
+    }
     if (
       ! (creationTimeStamp && typeof creationTimeStamp === 'string' && dateOf(creationTimeStamp))
     ) {

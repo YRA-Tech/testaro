@@ -116,3 +116,12 @@ test('an ID that is not a nonempty string cannot name a file', () => {
     assert.equal(isSafeJobID(id), false, JSON.stringify(id));
   }
 });
+
+test('catalogAncestors is optional and must be a boolean when present', () => {
+  assert.deepEqual(isValidJob({...validJob(), catalogAncestors: true}), {isValid: true});
+  assert.deepEqual(isValidJob({...validJob(), catalogAncestors: false}), {isValid: true});
+  assert.deepEqual(
+    isValidJob({...validJob(), catalogAncestors: 'yes'}),
+    {isValid: false, error: 'Bad job catalogAncestors (must be boolean if present)'}
+  );
+});
