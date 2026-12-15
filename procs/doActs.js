@@ -63,6 +63,8 @@ const checkpoint_1 = require("./checkpoint");
 const standard_1 = require("./standard");
 // Function to scale time limits.
 const config_1 = require("./config");
+// Function to get a compact timestamp.
+const dateTime_1 = require("./dateTime");
 // Modules to handle file system operations.
 const fs = __importStar(require("fs/promises"));
 const path = __importStar(require("path"));
@@ -87,6 +89,11 @@ const timeLimits = {
 };
 // Abort aggressiveness.
 const abortAssertively = process.env.ABORT_ASSERTIVELY === 'true';
+// WAVE API credits that a request costs, by report type.
+const waveCosts = { 1: 1, 2: 2, 3: 3, 4: 3 };
+// VARIABLES
+// The most recent WAVE credit balance that a wave act reported in this process, which outlives a job when a watcher performs several jobs, and the credits that timed-out wave acts have probably cost since then.
+let lastWaveBalance = null;
 // FUNCTIONS
 // Returns a view of a standard instance that includes the legacy element properties (tagName,
 // id, excerpt, location, boxID, pathID, text) derived from its catalog entry, so that
@@ -231,6 +238,54 @@ const doActs = async (report, opts = {}) => {
             }
             catch (error) {
                 console.log(`ERROR in onProgress callback: ${error.message}`);
+            }
+        }
+    };
+    /*
+      Signals the end of a test act and, if the act produced no results, logs why, so that a reader of the log learns of the failure of an act whose start was logged. After a wave act, also records the WAVE credit balance or, if the act timed out without reporting it, logs an estimate, since WAVE charges for a request even when the act stops waiting for its response.
+    */
+    const endTestAct = (actIndex, act, outcome, elapsedMs) => {
+        const { type, which } = act;
+        emitProgress({
+            event: 'actEnd',
+            index: actIndex,
+            type,
+            which,
+            checkpoint: act.checkpoint,
+            outcome,
+            elapsedMs
+        });
+        if (outcome !== 'success') {
+            const data = typeof act.data === 'object' && act.data ? act.data : {};
+            const reason = typeof data.error === 'string' && data.error ? data.error : 'reason unknown';
+            const ending = outcome === 'timedOut' ? 'timed out' : 'was prevented';
+            console.log(`>>>> test ${which} ${ending}; no results (${reason})`);
+        }
+        if (which === 'wave') {
+            const data = typeof act.data === 'object' && act.data ? act.data : {};
+            const credits = data.creditsRemaining;
+            // If the act reported the balance, record it.
+            if (typeof credits === 'number') {
+                lastWaveBalance = { credits, time: (0, dateTime_1.nowString)(), charged: 0, timeouts: 0 };
+            }
+            // Otherwise, if the act timed out, the request may have been charged for, so log an estimate.
+            else if (outcome === 'timedOut') {
+                const reportType = act.reportType ?? 1;
+                const cost = waveCosts[reportType] ?? 3;
+                const creditText = (count) => `${count} credit${count === 1 ? '' : 's'}`;
+                // If a balance was reported earlier, assume the charge and estimate the balance from it.
+                if (lastWaveBalance) {
+                    lastWaveBalance.charged += cost;
+                    lastWaveBalance.timeouts++;
+                    const { credits, time, charged, timeouts } = lastWaveBalance;
+                    const requestText = timeouts === 1
+                        ? 'the timed-out request'
+                        : `${timeouts} timed-out requests since then`;
+                    console.log(`WAVE credits remaining: probably ${Math.max(0, credits - charged)} (${credits} reported at ${time}, less ${creditText(charged)} probably charged for ${requestText})`);
+                }
+                else {
+                    console.log(`WAVE credits remaining: unknown (the timed-out request probably cost ${creditText(cost)})`);
+                }
             }
         }
     };
@@ -472,15 +527,7 @@ const doActs = async (report, opts = {}) => {
                         const { toolTimes } = tempReport.jobData;
                         toolTimes[act.which] ??= 0;
                         toolTimes[act.which] += Math.round((act.endTime - startTime) / 1000);
-                        emitProgress({
-                            event: 'actEnd',
-                            index: actIndex,
-                            type,
-                            which,
-                            checkpoint: act.checkpoint,
-                            outcome: 'prevented',
-                            elapsedMs: act.endTime - startTime
-                        });
+                        endTestAct(actIndex, act, 'prevented', act.endTime - startTime);
                         continue;
                     }
                 }
@@ -759,17 +806,8 @@ const doActs = async (report, opts = {}) => {
                 // #44: signal test-act completion with its outcome — timedOut is the
                 // most useful, since doActs already SIGKILLs a timed-out child — and its
                 // elapsed time, so consumers need not re-derive them from the report.
-                emitProgress({
-                    event: 'actEnd',
-                    index: actIndex,
-                    type,
-                    which,
-                    checkpoint: act.checkpoint,
-                    outcome: timedOut
-                        ? 'timedOut'
-                        : act.data && act.data.prevented ? 'prevented' : 'success',
-                    elapsedMs: Date.now() - startTime
-                });
+                // Log the failure of an act that produced no results.
+                endTestAct(actIndex, act, timedOut ? 'timedOut' : act.data && act.data.prevented ? 'prevented' : 'success', Date.now() - startTime);
             }
             // Otherwise, if a current page exists:
             else if (page) {
