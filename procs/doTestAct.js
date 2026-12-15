@@ -79,6 +79,8 @@ process.on('unhandledRejection', reason => {
 const fs = __importStar(require("fs/promises"));
 // Function to perform a test act.
 const testAct_1 = require("./testAct");
+// Function to receive the time that launches lose to failed attempts and retry waits.
+const launch_1 = require("./launch");
 // FUNCTIONS
 // Performs tests of a test act.
 const doTestAct = async (reportPath, actIndex) => {
@@ -88,6 +90,8 @@ const doTestAct = async (reportPath, actIndex) => {
     const act = report.acts[actIndex];
     let status = 'ok';
     let error = '';
+    // Report to the parent any time that a launch loses to failed attempts and retry waits, so that the parent extends the act's time limit (#253).
+    (0, launch_1.setRetryTimeListener)(ms => sendMessage({ status: 'retryTime', ms }));
     try {
         // Perform the act, revising the report.
         const { noPage } = await (0, testAct_1.performTestAct)({ report, actIndex });

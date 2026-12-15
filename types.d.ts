@@ -379,6 +379,8 @@ export interface Report {
         timeout?: number;
         failFast4xx?: boolean;
         rotateBrowsers?: boolean;
+        skipAfterBlockedActs?: number;
+        carryRelaxedWait?: boolean;
     };
     images?: string[];
     catalog?: Catalog;
@@ -408,6 +410,15 @@ export interface Report {
         prohibitedCount?: number;
         visitRejectionCount?: number;
         visitTimeoutCount?: number;
+        refusalStreak?: {
+            refusalClass: string;
+            actIndexes: number[];
+        };
+        blocked?: {
+            refusalClass: string;
+            afterAct: number;
+        };
+        relaxWait?: 'partly' | 'fully';
         preventions?: Partial<Record<ToolID, unknown>>;
         toolTimes?: Partial<Record<ToolID, number>>;
         presses?: number;
@@ -482,6 +493,10 @@ export type TestActMessage = {
 } | {
     status: 'error';
     error: string;
+};
+export type RetryTimeMessage = {
+    status: 'retryTime';
+    ms: number;
 };
 export type BadWhat = null | undefined | false | '' | string | {
     description: string;
