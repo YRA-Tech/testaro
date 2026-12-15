@@ -85,7 +85,7 @@ interface ChildOutcome {
 
 // Milliseconds to wait between actions.
 const waits = Number.parseInt(process.env.WAITS as string) || 0;
-// Time limits in seconds on tools, accounting for page reloads by 6 Testaro tests.
+// Time limits in seconds on rule engines.
 const timeLimits: Record<ToolID, number> = {
   alfa: 60,
   aslint: 45,
@@ -99,7 +99,7 @@ const timeLimits: Record<ToolID, number> = {
   qualWeb: 45,
   surea11y: 35,
   testaro: 200 + Math.round(6 * waits / 1000),
-  wave: 25
+  wave: 45
 };
 // Abort aggressiveness.
 const abortAssertively = process.env.ABORT_ASSERTIVELY === 'true';
