@@ -101,6 +101,10 @@ node validation/executors/serializedDiff procs/x.js
 
 A file whose text is run in a page rather than loaded as a module, such as `procs/aslint.js`, is not converted: tsc's emit would begin it with `"use strict"`, which would change how the page runs it.
 
+## Archived work
+
+Work that is kept for possible later use lives under `archive/` tags, not branches, so the branch list shows only active work. The tag message says why the work was archived and what may be reused. Current archives: `archive/alfastyles` (tip `54a01261`), the Alfa stylesheet-compensation work of closed pull request #170; the staged plan in that PR's closing review replaced it, and step 4 of the plan may reuse the branch's browser-response stylesheet recording in `procs/launch.js` and the copy machinery in `tests/alfa.ts`.
+
 ## License agreement
 
 From 12 February 2024 through 30 September 2025, contributors of code to Testaro executed the [CVS Health OSS Project Contributor License Agreement](https://forms.office.com/pages/responsepage.aspx?id=uGG7-v46dU65NKR_eCuM1xbiih2MIwxBuRvO0D_wqVFUQ1k0OE5SVVJWWkY4MTVJMkY3Sk9GM1FHRC4u) for Testaro before any pull request was approved and merged.
