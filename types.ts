@@ -466,6 +466,8 @@ export interface Report {
     timeout?: number;
     failFast4xx?: boolean;
     rotateBrowsers?: boolean;
+    skipAfterBlockedActs?: number;
+    carryRelaxedWait?: boolean;
   };
   // Base64-encoded page images added by shoot with the report action.
   images?: string[];
@@ -503,6 +505,12 @@ export interface Report {
     prohibitedCount?: number;
     visitRejectionCount?: number;
     visitTimeoutCount?: number;
+    // The latest run of consecutive acts whose launches every browser type tried and Cloudflare refused in the same way (#252).
+    refusalStreak?: {refusalClass: string; actIndexes: number[]};
+    // Whether the job stopped launching because the target was blocked, the refusal class, and the act after which it stopped (#252).
+    blocked?: {refusalClass: string; afterAct: number};
+    // The looser load state with which a launch first succeeded after a timeout, with which later launches start if so configured (#252).
+    relaxWait?: 'partly' | 'fully';
     preventions?: Partial<Record<ToolID, unknown>>;
     toolTimes?: Partial<Record<ToolID, number>>;
     // The key presses performed and the amount of text read by interaction acts.
@@ -572,6 +580,8 @@ export type ActsProgressEvent =
 // The message the child process of a test act under process isolation (procs/doTestAct) sends
 // its parent (procs/doActs): ok, or an error naming what failed.
 export type TestActMessage = {status: 'ok'} | {status: 'error'; error: string};
+// A message by which the child process of a test act reports time that a launch lost to failed attempts and the waits before retries, so that the parent extends the act's time limit (#253).
+export type RetryTimeMessage = {status: 'retryTime'; ms: number};
 
 /*
   The classification a getBadWhat predicate returns for a candidate element:

@@ -25,12 +25,12 @@
 
 // TYPE IMPORTS (erased in the emit, so they load nothing before the handlers)
 
-import type {Report, TestActMessage} from '../types';
+import type {Report, RetryTimeMessage, TestActMessage} from '../types';
 
 // FUNCTIONS
 
 // Sends a message to the parent process.
-const sendMessage = (message: TestActMessage) => {
+const sendMessage = (message: TestActMessage | RetryTimeMessage) => {
   try {
     if (typeof process.send === 'function') {
       process.send(message);
@@ -71,6 +71,8 @@ process.on('unhandledRejection', reason => {
 import * as fs from 'fs/promises';
 // Function to perform a test act.
 import {performTestAct} from './testAct';
+// Function to receive the time that launches lose to failed attempts and retry waits.
+import {setRetryTimeListener} from './launch';
 
 // FUNCTIONS
 // Performs tests of a test act.
@@ -79,8 +81,10 @@ const doTestAct = async (reportPath: string, actIndex: number) => {
   const reportJSON = await fs.readFile(reportPath, 'utf8');
   const report: Report = JSON.parse(reportJSON);
   const act = report.acts[actIndex];
-  let status: TestActMessage['status'] = 'ok';
+  let status: 'ok' | 'error' = 'ok';
   let error = '';
+  // Report to the parent any time that a launch loses to failed attempts and retry waits, so that the parent extends the act's time limit (#253).
+  setRetryTimeListener(ms => sendMessage({status: 'retryTime', ms}));
   try {
     // Perform the act, revising the report.
     const {noPage} = await performTestAct({report, actIndex});
