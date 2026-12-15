@@ -100,7 +100,7 @@ const timeLimits: Record<ToolID, number> = {
   qualWeb: 45,
   surea11y: 35,
   testaro: 200 + Math.round(6 * waits / 1000),
-  wave: 25
+  wave: 45
 };
 // Abort aggressiveness.
 const abortAssertively = process.env.ABORT_ASSERTIVELY === 'true';
