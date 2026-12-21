@@ -45,7 +45,7 @@ interface PourNativeResult {
   prevented?: boolean;
   error?: string;
 }
-// One per-rule entry of a pour result bucket (verified against pour-engine 1.37.0).
+// One per-rule entry of a pour result bucket (verified against pour-engine 1.46.3).
 interface PourRuleEntry {
   id?: string;
   help?: string;

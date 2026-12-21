@@ -1,7 +1,7 @@
 {
   "rule": "alfaStyleLosses",
   "timeLimit": 120,
-  "what": "the alfa tool records, without preventing its act, the style rules that Alfa's page reader does not receive (alfa-dom 0.120.0: a sheet with a rule of a type it does not serialise gives no rules; nested rules are dropped). When Alfa's reader is fixed (Siteimprove/alfa#2188, #1752), the first act's expectations change.",
+  "what": "the alfa tool records, without preventing its act, the style rules that Alfa's page reader does not receive (alfa-dom 0.120.0 and 0.121.0: a sheet with a rule of a type it does not serialise gives no rules; nested rules are dropped). When Alfa's reader is fixed (Siteimprove/alfa#2188, #1752), the first act's expectations change.",
   "acts": [
     {
       "type": "launch",
