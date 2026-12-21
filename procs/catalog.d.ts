@@ -7,6 +7,7 @@ export interface CatalogSnapshot {
     nextIndex: number;
     elementCount: number;
 }
+export declare const ariaSnapshotTimeLimit = 60000;
 export declare const getAriaSnapshot: (page: Page) => Promise<string>;
 export declare const catalogPage: (page: Page, report: Report, { checkpoint, restoreDetails }: {
     checkpoint: number;
