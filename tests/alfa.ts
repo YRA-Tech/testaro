@@ -183,7 +183,7 @@ const countAlfaRules = (rules: {type: string; rules?: unknown[]}[], counts: Reco
 /*
   Returns what Alfa did not see of the document's style sheets: for each sheet the page can read,
   the rules of each type it holds beyond those Alfa received, and the sheets nobody can read.
-  Alfa's page reader (alfa-dom 0.120.0) gives no rules for a whole sheet that contains one rule of
+  Alfa's page reader (alfa-dom 0.120.0 and 0.121.0) gives no rules for a whole sheet that contains one rule of
   a type it does not serialise, such as @container or @property (Siteimprove/alfa#2188), and none
   for rules nested in style rules (Siteimprove/alfa#1752). Sheets in shadow trees are not counted.
 */
