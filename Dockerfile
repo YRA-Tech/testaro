@@ -10,7 +10,7 @@
 # The base-image tag must match the version of the playwright package in
 # package-lock.json, so that the browsers baked into the image are the ones
 # the installed Playwright expects.
-FROM mcr.microsoft.com/playwright:v1.64.1-noble
+FROM mcr.microsoft.com/playwright:v1.66.1-noble
 
 # Install a headless Java runtime for the nuVnu test (vnu-jar); baking it in
 # prevents vnu-jar from downloading a Temurin runtime over the network on
@@ -20,8 +20,10 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends openjdk-17-jre-headless unzip \
   && rm -rf /var/lib/apt/lists/*
 
-# Replace the Node.js of the base image (the NodeSource nodejs package, 26.13.0
-# in v1.64.1-noble) with the official Node.js build of the version in .nvmrc.
+# Replace the Node.js of the base image with the official Node.js build of the
+# version in .nvmrc. Since v1.66.0 the base image has an official build in
+# /usr/local (26.15.1 in v1.66.1-noble), which the new one is unpacked over;
+# before that it had the NodeSource nodejs package, which is removed if present.
 # The SHA-256 sums are those of https://nodejs.org/dist/v26.14.0/SHASUMS256.txt;
 # when .nvmrc changes, change the version and both sums here, too. The base
 # image already has libatomic1, which the official build needs.
@@ -35,7 +37,8 @@ RUN set -eu; \
   tarball="node-v${nodeVersion}-linux-${nodeArch}.tar.gz"; \
   curl -fsSLo "/tmp/${tarball}" "https://nodejs.org/dist/v${nodeVersion}/${tarball}"; \
   echo "${nodeSha256}  /tmp/${tarball}" | sha256sum -c -; \
-  apt-get purge -y nodejs; \
+  if dpkg -s nodejs >/dev/null 2>&1; then apt-get purge -y nodejs; fi; \
+  rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/include/node; \
   tar -xzf "/tmp/${tarball}" -C /usr/local --strip-components=1 --no-same-owner; \
   rm "/tmp/${tarball}"; \
   test "$(node --version)" = "v${nodeVersion}"; \
