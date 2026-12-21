@@ -54,7 +54,7 @@
     "diff": "^9.0.0",
     "dotenv": "^18.0.8",
     "pixelmatch": "^8.0.0",
-    "playwright": "^1.64.1",
+    "playwright": "^1.66.1",
     "playwright-extra": "^4.3.6",
     "pngjs": "^7.0.0",
     "puppeteer-extra-plugin-stealth": "^2.11.2",
