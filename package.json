@@ -58,7 +58,7 @@
     "playwright-extra": "^4.3.6",
     "pngjs": "^7.0.0",
     "puppeteer-extra-plugin-stealth": "^2.11.2",
-    "vnu-jar": "^26.8.15"
+    "vnu-jar": "^26.12.17"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
