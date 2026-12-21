@@ -509,6 +509,12 @@ The act is not prevented: Alfa's results stand as they are. Sheets inside shadow
 
 The `aslint` rule engine makes use of the [`aslint-testaro` fork](https://www.npmjs.com/package/aslint-testaro) of the [`aslint` repository](https://github.com/essentialaccessibility/aslint), which, unlike the published `aslint` package, contains the `aslint.bundle.js` file.
 
+### Editoria11y
+
+The `ed11y` rule engine makes use of the `ed11y/editoria11y.min.js` file. It is the `dist/editoria11y.min.js` file of the [Editoria11y repository](https://github.com/itmaybejj/editoria11y) at the tag `2.4.6`, unmodified. To update it within version 2, copy that file from a later `2.x` tag.
+
+Version 2.4.6 is the last release of version 2. Editoria11y 3 shares its tests with Sa11y: it identifies them by other names (`MISSING_ALT` where version 2 has `altMissing`), has about three times as many according to its release notes, and is distributed as a script with separate language files and a style sheet. Moving to it requires changes to `tests/ed11y.ts` and a new classification of its rules by the consumers of Testaro reports.
+
 ### HTML CodeSniffer
 
 The `htmlcs` rule engine makes use of the `htmlcs/HTMLCS.js` file. That file was created, and can be recreated if necessary, as follows:
