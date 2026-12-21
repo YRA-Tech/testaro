@@ -49,10 +49,22 @@ export interface CatalogSnapshot {
 
 // CONSTANTS
 
+// How long an ARIA snapshot may take, in milliseconds.
+export const ariaSnapshotTimeLimit = 60000;
+
 // The ARIA snapshot of a page, for checkpoints; empty if the browser cannot make one.
 export const getAriaSnapshot = async (page: Page): Promise<string> => {
   try {
-    return await page.locator('body').ariaSnapshot();
+    /*
+      Snapshot the body, or the frameset of a frameset document, which has no body element; a
+      document with neither, such as an SVG or XML document, is snapshotted from its root. A
+      locator waits for its element to exist, and launch disables default timeouts, so a
+      locator of a body that a document lacks waited without end, and the job with it (#262).
+      The time limit bounds any such wait; on a timeout the catch below returns ''.
+    */
+    const bodyOrFrameset = page.locator('body, frameset');
+    const root = await bodyOrFrameset.count() ? bodyOrFrameset.first() : page.locator(':root');
+    return await root.ariaSnapshot({timeout: ariaSnapshotTimeLimit});
   }
   catch(error) {
     console.log(`ERROR: ARIA snapshot failed (${(error as Error).message})`);

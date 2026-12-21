@@ -8,17 +8,28 @@
   SPDX-License-Identifier: MIT
 */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.pruneCatalog = exports.pruneCheckpoint = exports.getCatalog = exports.catalogPage = exports.getAriaSnapshot = void 0;
+exports.pruneCatalog = exports.pruneCheckpoint = exports.getCatalog = exports.catalogPage = exports.getAriaSnapshot = exports.ariaSnapshotTimeLimit = void 0;
 // Module to close and launch browsers.
 const launch_1 = require("./launch");
 const shoot_1 = require("./shoot");
 // Function to define window.getXPath on a live page.
 const xPathScript_1 = require("./xPathScript");
 // CONSTANTS
+// How long an ARIA snapshot may take, in milliseconds.
+exports.ariaSnapshotTimeLimit = 60000;
 // The ARIA snapshot of a page, for checkpoints; empty if the browser cannot make one.
 const getAriaSnapshot = async (page) => {
     try {
-        return await page.locator('body').ariaSnapshot();
+        /*
+          Snapshot the body, or the frameset of a frameset document, which has no body element; a
+          document with neither, such as an SVG or XML document, is snapshotted from its root. A
+          locator waits for its element to exist, and launch disables default timeouts, so a
+          locator of a body that a document lacks waited without end, and the job with it (#262).
+          The time limit bounds any such wait; on a timeout the catch below returns ''.
+        */
+        const bodyOrFrameset = page.locator('body, frameset');
+        const root = await bodyOrFrameset.count() ? bodyOrFrameset.first() : page.locator(':root');
+        return await root.ariaSnapshot({ timeout: exports.ariaSnapshotTimeLimit });
     }
     catch (error) {
         console.log(`ERROR: ARIA snapshot failed (${error.message})`);
