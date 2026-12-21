@@ -179,6 +179,10 @@ const reporter = async (page, report, actIndex) => {
                 // per-occurrence grading when the rule tiered its findings.
                 (occurrences || []).forEach(occurrence => {
                     const tier = occurrence.occurrenceOutcome || outcome;
+                    // An occurrence that the engine marked as passing is not a finding.
+                    if (tier === 'pass') {
+                        return;
+                    }
                     const cssPath = occurrence.selector || '';
                     let xPath = '';
                     try {
@@ -196,7 +200,7 @@ const reporter = async (page, report, actIndex) => {
                         ruleID: ruleId || '',
                         what: (occurrence.summary || check.title || '').replace(/\s+/g, ' ').trim(),
                         wcag: criterionOf(check.meta),
-                        severity: (check.severity || 'moderate').toLowerCase(),
+                        severity: (occurrence.severity || check.severity || 'moderate').toLowerCase(),
                         uncertainty: tier === 'cantTell' ? (uncertainty.code || '') : '',
                         needed: tier === 'cantTell' ? (uncertainty.needed || '') : '',
                         html: (occurrence.html || '').slice(0, 500),
