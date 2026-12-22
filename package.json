@@ -13,6 +13,7 @@
     "test:unit": "node --test validation/*.test.js",
     "run": "node validation/executors/run",
     "headers": "node validation/executors/headers",
+    "refusals": "node validation/executors/refusals",
     "dirWatch": "node validation/executors/dirWatch",
     "netWatch": "node validation/executors/netWatch",
     "typecheck": "tsc --noEmit",
