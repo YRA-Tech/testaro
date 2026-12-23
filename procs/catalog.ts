@@ -29,7 +29,7 @@ import type {Catalog, CatalogEntry, Checkpoint, Report, StandardResult} from '..
   - text
   - textLinkable
   - boxID
-  - pathID
+  - pathID: the XPath of the element; for an element in an open shadow root, a composed path with a #shadow-root step after each shadow host (xPathScript.ts)
   - headingIndex
   - checkpoint: the index of the checkpoint (page state) whose snapshot the entry belongs to
 
@@ -99,8 +99,20 @@ export const catalogPage = async (
   // Get a catalog of the elements in the page and a map of path IDs to catalog indexes.
   console.log(`Creating catalog for checkpoint ${checkpoint}`);
   const {cat: entries, pathIDs, elementCount} = await page.evaluate(({startIndex, checkpoint}) => {
-    // HTMLElement covers the innerText reads below; SVG-only members are guarded.
-    const elements = Array.from(document.querySelectorAll<HTMLElement>('*'));
+    // The elements of the page, with those in open shadow roots, which document.querySelectorAll('*') does not reach: without an entry of their own, each tool's findings on them cited the html element or a stub (#267). HTMLElement covers the innerText reads below; SVG-only members are guarded.
+    const elements = window.getComposedElements() as HTMLElement[];
+    // Returns whether an element is in the body, directly or through the shadow hosts that contain it (closest does not leave a shadow root).
+    const isInBody = (element: Element): boolean => {
+      let current: Element | null = element;
+      while (current) {
+        if (current.closest('body')) {
+          return true;
+        }
+        const root = current.getRootNode();
+        current = root instanceof ShadowRoot ? root.host : null;
+      }
+      return false;
+    };
     // Initialize a catalog.
     const cat: Record<string, CatalogEntry> = {};
     // Initialize a map of path IDs to catalog indexes.
@@ -126,7 +138,7 @@ export const catalogPage = async (
       // Get its start tag.
       const startTag = element.outerHTML?.replace(/^.*?</s, '<').replace(/>.*$/s, '>') ?? '';
       // Get whether it is eligible for text-fragment acquisition.
-      const isTextable = element.closest('body')
+      const isTextable = isInBody(element)
       && ! element.closest('svg')
       && ! ['SCRIPT', 'STYLE', 'svg'].includes(element.tagName);
       const innerText = isTextable

@@ -44,6 +44,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.reporter = void 0;
 const testaro_1 = require("../procs/testaro");
+const xPath_1 = require("../procs/xPath");
 const playwright = __importStar(require("playwright"));
 // Shared configuration for timeout multiplier.
 const config_1 = require("../procs/config");
@@ -131,6 +132,11 @@ const reporter = async (page, report, _, withItems) => {
             pathSegments.pop();
         }
         xPath = pathSegments.join('/');
+        // If the observation root is in a shadow root, or is one, use the outermost shadow host instead: the path of an element in a shadow root is not an XPath (#267), and a locator of the host enters its shadow tree.
+        const shadowRootAt = pathSegments.indexOf(xPath_1.shadowRootStep);
+        if (shadowRootAt > -1) {
+            xPath = pathSegments.slice(0, shadowRootAt).join('/');
+        }
         // Get a locator for the observation root.
         const rootLoc = page.locator(`xpath=${xPath}`);
         const loc0 = await rootLoc.locator('*:visible');

@@ -176,19 +176,32 @@ export const reporter = async (page: Page, report: Report, actIndex: number) => 
           const suspectNodes = (['incomplete', 'violations'] as const)
           .filter(certainty => nativeResult?.details?.[certainty])
           .flatMap(certainty => nativeResult.details![certainty].flatMap(rule => rule.nodes));
-          const targets = suspectNodes.map(node => node.target as unknown as string | string[]);
+          const targets = suspectNodes.map(
+            node => node.target as unknown as string | (string | string[])[]
+          );
           const resolvedXPaths = await page.evaluate(targetList => targetList.map(target => {
             try {
-              // axe target is an array of selectors (nested arrays for frames/
-              // shadow roots). Use the deepest plain-string selector for the
-              // common, non-framed case; skip otherwise.
-              const selector = Array.isArray(target)
-                ? (typeof target[target.length - 1] === 'string' ? target[target.length - 1] : null)
-                : (typeof target === 'string' ? target : null);
-              if (! selector) {
+              // An axe target is an array with one item per document: the last item locates
+              // the element in its own document, and any items before it locate the frames
+              // that contain that document. An item is a selector, or, for an element in a
+              // shadow tree, an array of selectors: of the outermost shadow host, of each
+              // host within it, and last of the element in the innermost shadow root (#267).
+              // Use the last item, as for the common, non-framed case.
+              const item = Array.isArray(target) ? target[target.length - 1] : target;
+              const selectors = Array.isArray(item) ? item : [item];
+              if (! selectors.length || selectors.some(selector => typeof selector !== 'string')) {
                 return null;
               }
-              const element = document.querySelector(selector);
+              // Find the element, entering the shadow root of each host on the way.
+              let root: Document | ShadowRoot | null = document;
+              let element: Element | null = null;
+              for (const selector of selectors) {
+                element = root ? root.querySelector(selector) : null;
+                if (! element) {
+                  return null;
+                }
+                root = element.shadowRoot;
+              }
               return element ? element.getAttribute('data-xpath') : null;
             }
             catch(error) {

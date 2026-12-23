@@ -390,18 +390,22 @@ If the inner text of the element consists of only one line, that is the value of
 
 The `textLinkable` property has a true value whenever `text` is non-empty and can generate a text-fragment URL that uniquely identifies an element.
 
+The `pathID` property is the XPath of the element. The `html` and `body` steps have no subscript, and every other step has one, which counts the element among the children of its parent that have the same tag name.
+
+The catalog also has the elements that are in open shadow roots, such as the parts of a web component. XPath cannot enter a shadow root, so the `pathID` of such an element is a composed path: the path of the shadow host, the step `#shadow-root`, and the steps from the shadow root to the element. For the second link in the shadow root of the first `x-card` element in `main`, it is `/html/body/main[1]/x-card[1]/#shadow-root/a[2]`. A shadow root in a shadow root adds another such step. The step has no subscript and cannot be a tag name, so an application can split a `pathID` at `/` and get one step per level, but it cannot give a `pathID` that has this step to an XPath evaluator. To find the element, an application finds the host by the part before the step, and then follows the remaining steps from `host.shadowRoot`. An element that a slot shows is not in the shadow root, and its `pathID` is an ordinary XPath. Elements in closed shadow roots are not in the catalog, and the rule engines do not report them.
+
 The segments of `boxID` are `x`, `y`, `width`, and `height`.
 
 The catalog is a mechanism for the integration of the rule engines. Most rule violations that rule engines report are blamed on particular HTML elements. A rule engine typically reports that an element violated a rule by having some defect in its configuration or behavior. But rule engines describe elements differently. Testaro makes the rule engines identify the XPaths of the elements they report as violators. Testaro then finds, for each XPath, the correct catalog entry.
 
 Testaro uses the following techniques to make the rule engines calculate XPaths:
 
-- `alfa` and `aslint`: They report XPaths, so Testaro needs only to normalize them.
+- `alfa` and `aslint`: They report XPaths, so Testaro needs only to normalize them. Testaro asks `alfa` for the path through shadow roots, and writes its `shadow-root()` step as `#shadow-root`.
 - `ed11y`: Testaro adds it and a `window.getXPath` method to the page. When the rule engine reports an element, Testaro computes its XPath.
 - `pour` and `surea11y`: Testaro adds the vendored engine bundle and a `window.getXPath` method to the page. Each engine reports a CSS selector for each element; Testaro finds the element in the page via its selector and executes `window.getXPath` on it.
 - `wave`: It reports a selector for each element; Testaro finds each element in the page via its selector and executes `window.getXPath` on the element.
-- `htmlcs`, `ibm`, `nuVal`, `nuVnu`, `qualWeb`: Testaro adds `data-xpath` attributes to all elements. The rule engines include code excerpts, with the `data-xpath` attributes, in the reported violations.
-- `axe`: It reports a selector for each element, and Testaro adds `data-xpath` attributes to all elements. Testaro finds each element in the page via its selector and uses the `data-xpath` attribute. When this fails, Testaro uses the `data-xpath` attribute if its complete value is included in the reported `node.html` value.
+- `htmlcs`, `ibm`, `nuVal`, `nuVnu`, `qualWeb`: Testaro adds `data-xpath` attributes to all elements, those in open shadow roots included. The rule engines include code excerpts, with the `data-xpath` attributes, in the reported violations.
+- `axe`: It reports a selector for each element, and Testaro adds `data-xpath` attributes to all elements. Testaro finds each element in the page via its selector (for an element in a shadow root, the selectors of its shadow hosts and then its own) and uses the `data-xpath` attribute. When this fails, Testaro uses the `data-xpath` attribute if its complete value is included in the reported `node.html` value.
 - `testaro`: Testaro designs each of its own tests to report element XPaths.
 
 By attaching a catalog entry to each reported element, Testaro allows an application that uses Testaro to tell users, for any particular HTML element, which rule engines ascribed violations of which rules to that element. An application could, for example, use a screenshot or a text-fragment link or could ask the user to paste the XPath into a browser developer tool.

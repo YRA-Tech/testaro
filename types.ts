@@ -594,6 +594,7 @@ declare global {
   interface Window {
     // Injected by procs/launch.js for use inside page.evaluate callbacks.
     getXPath: (element: Element) => string | null | undefined;
+    getComposedElements: () => Element[];
     getAccessibleName: (element: Element) => string;
     computeAccessibleName: (element: Element) => string;
     // A standard proto-instance of a violation of a rule, with the XPath of its element if any.
