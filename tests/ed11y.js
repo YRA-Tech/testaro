@@ -53,7 +53,39 @@ const standard_1 = require("../procs/standard");
   Implements the Editoria11y ruleset for accessibility.
   Compiled to ed11y.js by tsc (issue #73); edit this file, not the emitted one.
 */
+// CONSTANTS
+// How often, in milliseconds, to check whether Editoria11y has failed without announcing results.
+const failureCheckInterval = 200;
 // FUNCTIONS
+/*
+  Returns code that gives a page a function, getEd11yTool, returning a new copy of Editoria11y. The script runs in the scope of that function, with its own versions of 5 names that it would otherwise look up in the page:
+  - module, exports, define: The script exports to module.exports, as if loaded by Node, instead of creating an Ed11y global. Thus it neither replaces an Ed11y global of a page that itself uses Editoria11y nor registers itself with a module loader of the page.
+  - customElements: Each copy registers its custom elements under names of its own, because a document permits only one registration per name. Editoria11y can be run only once per copy, so a page that is tested again, as it can be under page isolation, needs a new copy.
+  - console: Editoria11y catches its errors and logs them, so the log is where they can be collected.
+*/
+const getToolCode = (script) => `window.getEd11yTool = () => {
+  const module = {exports: {}};
+  const {exports} = module;
+  const define = undefined;
+  window.ed11yToolCount = (window.ed11yToolCount ?? 0) + 1;
+  const suffix = '-testaro-' + window.ed11yToolCount;
+  const customElements = {
+    define: (name, elementClass) => window.customElements.define(name + suffix, elementClass)
+  };
+  const toolErrors = [];
+  const console = {
+    ...window.console,
+    error: (...args) => {
+      const error = args.find(arg => arg instanceof Error);
+      if (error) {
+        toolErrors.push(error.message);
+      }
+    }
+  };
+  ${script}
+  ;return {tool: module.exports, toolErrors, errorTagName: 'sa11y-console-error' + suffix};
+};
+void 0;`;
 // Performs and reports the Editoria11y tests.
 const reporter = async (page, report, actIndex) => {
     const act = report.acts[actIndex];
@@ -72,18 +104,8 @@ const reporter = async (page, report, actIndex) => {
     // Get the tool script.
     const script = await fs.readFile(`${__dirname}/../ed11y/editoria11y.min.js`, 'utf8');
     try {
-        /*
-          If the page does not yet have the Ed11y class, run the tool script in the page, making
-          the class a global of the page. The script registers custom elements, which a document
-          permits only once, so it must not be run again when the same page is tested again, as it
-          can be under page isolation; the class is then reused. A script element would be refused
-          by a page whose content security policy forbids inline scripts, so the script is instead
-          evaluated in the page, which no such policy prevents.
-        */
-        const isInstalled = await page.evaluate(() => typeof Ed11y === 'function');
-        if (!isInstalled) {
-            await page.evaluate(`${script}\n;globalThis.Ed11y = Ed11y;\nvoid 0;`);
-        }
+        // Make copies of the tool available in the page. A script element would be refused by a page whose content security policy forbids inline scripts, so the code is instead evaluated in the page, which no such policy prevents.
+        await page.evaluate(getToolCode(script));
     }
     // If the tool script failed to run:
     catch (error) {
@@ -99,45 +121,86 @@ const reporter = async (page, report, actIndex) => {
         };
     }
     // Perform the specified tests and populate the native result.
-    result.nativeResult = await page.evaluate(args => new Promise(async (resolve) => {
-        const { rulesToTest } = args;
-        // When the script has been executed, creating data in an Ed11y object:
-        document.addEventListener('ed11yResults', async () => {
-            let { results } = Ed11y;
-            // If rules were selected:
-            if (rulesToTest) {
-                // Remove results of other rules.
-                results = results.filter(result => rulesToTest.includes(result.test));
+    result.nativeResult = await page.evaluate(args => new Promise(resolve => {
+        const { rulesToTest, failureCheckInterval } = args;
+        const { tool, toolErrors, errorTagName } = getEd11yTool();
+        let failureChecker;
+        // Returns a text with its whitespace compacted.
+        const compact = (text) => (text ?? '').replace(/\s+/g, ' ').trim();
+        // Stops waiting, removes any elements that report errors of the tool, and returns a native result.
+        const finish = (nativeResult) => {
+            clearInterval(failureChecker);
+            document.removeEventListener('ed11yResults', reportResults);
+            document.querySelectorAll(errorTagName).forEach(element => element.remove());
+            resolve(nativeResult);
+        };
+        // Returns the native result when a copy of Editoria11y announces results.
+        const reportResults = (event) => {
+            const { results } = event.detail;
+            // If they are those of another copy, such as one that the page itself uses:
+            if (results !== tool.State.results) {
+                // Disregard them.
+                return;
             }
-            // Return the native result.
-            resolve({
-                resultCount: results.length,
-                errorCount: Ed11y.errorCount,
-                warningCount: Ed11y.warningCount,
-                results: results.map(result => ({
-                    test: result.test,
-                    content: result.content.replace(/\s+/g, ' ').trim(),
-                    dismissalKey: result.dismissalKey,
-                    html: result.element.outerHTML.slice(0, 500),
-                    xPath: window.getXPath(result.element)
-                }))
+            // If rules were selected, disregard results of other rules.
+            const testResults = results.filter(result => !rulesToTest || rulesToTest.includes(result.test));
+            const errorCount = testResults.filter(result => result.type === 'error').length;
+            finish({
+                resultCount: testResults.length,
+                errorCount,
+                warningCount: testResults.length - errorCount,
+                results: testResults.map(result => {
+                    const element = result.element ?? document.documentElement;
+                    // The content is an element that contains a title and advice.
+                    const { content } = result;
+                    const isMarkup = content instanceof Element;
+                    const contentText = compact(isMarkup ? content.textContent : content);
+                    return {
+                        test: result.test,
+                        type: result.type,
+                        title: compact(isMarkup ? content.querySelector('.title')?.textContent : '')
+                            || contentText
+                            || result.test,
+                        content: contentText,
+                        html: element.outerHTML.slice(0, 500),
+                        xPath: window.getXPath(element)
+                    };
+                }),
+                ...(toolErrors.length ? { toolErrors } : {})
             });
+        };
+        document.addEventListener('ed11yResults', reportResults);
+        // Before announcing results, Editoria11y replaces the dismissal key of each with a hash of it, made with crypto.subtle, which exists only in secure contexts. On an http page it therefore failed and never announced results. It makes no hash of a key that it has already hashed, so make every key appear to be its own hash. Testaro does not use the keys.
+        tool.UI.dismissKeys = new Proxy({}, {
+            get: (_, key) => key
         });
-        // Create an Ed11y instance, triggering the event listener.
+        // Editoria11y does not announce a failure of a run, so check for one periodically.
+        failureChecker = setInterval(() => {
+            if (toolErrors.length && !tool.UI.running) {
+                finish({
+                    prevented: true,
+                    error: toolErrors.join('; ')
+                });
+            }
+        }, failureCheckInterval);
+        // Run Editoria11y, without its user interface, style sheet (which it would otherwise get from a content-delivery network), and observation of changes to the page.
         try {
-            await new Ed11y({
-                alertMode: 'headless'
+            new tool.Ed11y({
+                alertMode: 'headless',
+                autoDetectShadowComponents: true,
+                cssUrls: [],
+                watchForChanges: false
             });
         }
         catch (error) {
-            resolve({
+            finish({
                 prevented: true,
                 error: error.message
             });
         }
-        ;
     }), {
-        rulesToTest: act.rules
+        rulesToTest: act.rules,
+        failureCheckInterval
     });
     // If the tool script failed to run:
     if (result.nativeResult.prevented) {
@@ -157,14 +220,15 @@ const reporter = async (page, report, actIndex) => {
         // For each native-result instance:
         results.forEach(nativeInstance => {
             // Create a standard-result instance.
-            const { test, content, dismissalKey, xPath } = nativeInstance;
-            // A dismissable warning is a manual check.
+            const { test, type, title, xPath } = nativeInstance;
+            const isError = type === 'error';
+            // A warning is a manual check.
             (0, standard_1.pushInstance)(standardResult, {
                 ruleID: test,
-                what: content,
-                ordinalSeverity: dismissalKey ? 0 : 2,
-                outcome: dismissalKey ? 'cantTell' : 'failed',
-                uncertainty: dismissalKey ? 'judgement-required' : undefined,
+                what: title,
+                ordinalSeverity: isError ? 2 : 0,
+                outcome: isError ? 'failed' : 'cantTell',
+                uncertainty: isError ? undefined : 'judgement-required',
                 catalogIndex: (0, xPath_1.getXPathCatalogIndex)(report, xPath)
             });
         });
