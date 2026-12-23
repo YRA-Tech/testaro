@@ -35,7 +35,7 @@ import {pruneCatalog} from './catalog';
 // Function to perform an act on a live page.
 import {doInteractionAct, defaultInteraction} from './actDo';
 // Function to snapshot a page state as a checkpoint.
-import {makeCheckpoint} from './checkpoint';
+import {getReplayWaitMs, makeCheckpoint, waitTypes} from './checkpoint';
 import type {CatalogedReport} from './checkpoint';
 // Function to get an empty standard result.
 import {getStandardResult} from './standard';
@@ -100,6 +100,10 @@ const timeLimits: Record<ToolID, number> = {
   surea11y: 35,
   testaro: 200 + Math.round(6 * waits / 1000),
   wave: 25
+};
+// Greatest numbers of visits that acts of tools make to their pages, if more than 1. Each contaminating or concurrent Testaro rule can require another visit, and each visit at a later checkpoint replays the acts of the checkpoint.
+const visitCounts: Partial<Record<ToolID, number>> = {
+  testaro: 15
 };
 // Abort aggressiveness.
 const abortAssertively = process.env.ABORT_ASSERTIVELY === 'true';
@@ -291,8 +295,8 @@ export const doActs = async (report: Report, opts: DoActsOptions = {}): Promise<
   // The URL the page most recently navigated to (by a launch or url act) and that act's index.
   let lastNavURL = '';
   let lastLaunchActIndex: number | null = null;
-  // Indexes of interaction acts since the last navigation (a checkpoint's replay) and since the
-  // last checkpoint (what makes a checkpoint necessary).
+  // Indexes of interaction acts and waits since the last navigation (a checkpoint's replay), and
+  // of interaction acts since the last checkpoint (what makes a checkpoint necessary).
   let sinceNav: number[] = [];
   let dirtySince: number[] = [];
   // Adds a warning to the job data.
@@ -547,13 +551,14 @@ export const doActs = async (report: Report, opts: DoActsOptions = {}): Promise<
           }
         }
         let timedOut = false;
-        const limitMs = applyMultiplier(1000 * (timeLimits[act.which as ToolID] || 15));
+        // Get its time limit, extended by the time that replays may spend on waiting.
+        const limitMs = applyMultiplier(1000 * (timeLimits[act.which as ToolID] || 15))
+        + (visitCounts[act.which as ToolID] ?? 1) * getReplayWaitMs(tempReport, act.checkpoint);
         // If test acts run in child processes:
         if (isolation === 'process') {
           let tempReportJSON = JSON.stringify(tempReport);
           // Save a copy of the temporary report, which the child process will read.
           await fs.writeFile(reportPath, tempReportJSON);
-          const limitMs = applyMultiplier(1000 * (timeLimits[act.which as ToolID] || 15));
           const actResult = await new Promise<ChildOutcome>(resolve => {
             let closed = false;
             // Create a child process to perform the act. (fork converts the act index to a
@@ -804,6 +809,7 @@ export const doActs = async (report: Report, opts: DoActsOptions = {}): Promise<
       // Otherwise, if a current page exists:
       else if (page) {
         // Perform the act on it (a page act replaces the page).
+        act.startTime = Date.now();
         page = await doInteractionAct({page, report: tempReport, act, actIndex, actCount, interaction});
         // Record the act for checkpoints: a successful url act is a navigation; a move, key
         // press, revelation, or tab switch is an interaction the next checkpoint must replay.
@@ -815,8 +821,16 @@ export const doActs = async (report: Report, opts: DoActsOptions = {}): Promise<
             dirtySince.push(actIndex);
           }
         }
-        else if (['wait', 'state', 'shoot'].includes(type)) {
-          // These observe or record; they change nothing that a replay must repeat.
+        else if (type === 'shoot') {
+          // This records; it changes nothing that a replay must repeat.
+        }
+        // A wait changes nothing either, but the acts after it, and the checkpoint, may depend on
+        // the time it gave the page, so a replay repeats it. It does not if the wait was in vain,
+        // unless it also paused.
+        else if (waitTypes.includes(type)) {
+          if (act.pause || act.result?.success !== false && act.result?.found !== false) {
+            sinceNav.push(actIndex);
+          }
         }
         else if (act.result && act.result.success !== false) {
           sinceNav.push(actIndex);

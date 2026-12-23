@@ -11,6 +11,7 @@
 */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.reporter = exports.selectRules = void 0;
+const checkpoint_1 = require("../procs/checkpoint");
 const config_1 = require("../procs/config");
 const launch_1 = require("../procs/launch");
 // Function to get an empty standard result.
@@ -525,8 +526,8 @@ process.on('unhandledRejection', reason => {
     console.error(`ERROR: Unhandled Promise Rejection (${reason})`);
 });
 // FUNCTIONS
-// Tests a rule within its time limit and returns the rule, its test result, and its report.
-const testRule = async (rule, ruleArgs, onTimeout) => {
+// Tests a rule within its time limit and returns the rule, its test result, and its report. The limit is extended by any extra milliseconds.
+const testRule = async (rule, ruleArgs, onTimeout, extraMs = 0) => {
     // Initialize the rule result.
     const ruleResult = {
         id: rule.id,
@@ -542,7 +543,7 @@ const testRule = async (rule, ruleArgs, onTimeout) => {
     let timeout;
     try {
         // Apply a time limit to the test.
-        const timeLimit = (0, config_1.applyMultiplier)(1000 * rule.timeOut);
+        const timeLimit = (0, config_1.applyMultiplier)(1000 * rule.timeOut) + extraMs;
         // If the time limit expires during the test:
         const timer = new Promise(resolve => {
             timeout = setTimeout(() => {
@@ -753,7 +754,8 @@ const reporter = async (page, report, actIndex) => {
                 // Add them to the argument array.
                 ruleArgs.push(...args[rule.id]);
             }
-            return testRule(rule, ruleArgs, () => aborter.abort());
+            // The rule visits the page itself, so its time limit must cover the waits of a replay.
+            return testRule(rule, ruleArgs, () => aborter.abort(), (0, checkpoint_1.getReplayWaitMs)(report, report.activeCheckpoint));
         });
         // Initialize the tests of the serial rules.
         const ruleTests = [];

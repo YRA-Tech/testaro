@@ -43,6 +43,7 @@ export default defineConfig([
     'procs/shoot.js',
     'procs/xPathScript.js',
     'procs/scope.js',
+    'procs/settle.js',
     'procs/userPath.js',
     'procs/flow.js',
     'procs/checkpoint.js',

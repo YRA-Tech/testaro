@@ -115,6 +115,7 @@ These are TypeScript sources, and their `.js` and `.d.ts` outputs are committed 
 - `procs/launch.ts`
 - `procs/nu.ts`
 - `procs/scope.ts`
+- `procs/settle.ts`
 - `procs/shoot.ts`
 - `procs/standard.ts`
 - `procs/styleConsistency.ts`
@@ -151,6 +152,7 @@ Long comments are not broken into multiple lines per paragraph.
 | `procs/enterText.ts` | Replaces the value of a text field for a `text` act with `clear`, only while the field has the focus |
 | `procs/catalog.ts` | Builds the element catalog from the DOM (checkpoint 0, and any live page for later checkpoints) |
 | `procs/checkpoint.ts` | Snapshots a live page as a checkpoint |
+| `procs/settle.ts` | Waits until a page stops changing, before a checkpoint and after a replay |
 | `procs/config.ts` | Shared configuration values |
 | `procs/doActs.ts` | Iterates acts; forks child for each tool; assigns test acts to checkpoints |
 | `procs/doTestAct.ts` | Child-process entry point for tool invocations |

@@ -156,6 +156,7 @@ export const actSpecs = {
       'Wait until the page reaches a load state',
       {
         which: [true, 'string', 'isState', '“loaded” or “idle”'],
+        pause: [false, 'number', '', 'milliseconds to pause first, at most 30000'],
         what: [false, 'string', 'hasLength', 'comment']
       }
     ],

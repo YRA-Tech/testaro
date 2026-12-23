@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!--
+  © 2026 Jeff Witt.
+
+  Licensed under the MIT License. See LICENSE file at the project root or
+  https://opensource.org/license/mit/ for details.
+
+  SPDX-License-Identifier: MIT
+-->
+<html lang="en-US">
+  <head>
+    <meta charset="utf-8">
+    <title>Page that changes late</title>
+    <meta name="description" content="tester">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+      #panel {
+        opacity: 0;
+        transition: opacity 600ms;
+      }
+      #panel.open {
+        opacity: 1;
+      }
+      #spinner {
+        animation: turn 1s linear infinite;
+        height: 1rem;
+        width: 1rem;
+      }
+      @keyframes turn {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Page that changes late</h1>
+      <p>At first the page has no defects. An image whose alternative text is a URL (a defect that the testaro altScheme rule reports) appears 1 second after the page loads, another when the panel has finished opening, 0.3 seconds after the first button is activated, and another 1.5 seconds after the second button is activated. The endless animation must not make a checkpoint wait.</p>
+      <div id="spinner"></div>
+      <p><button id="open" type="button">Open</button> <button id="load" type="button">Load</button></p>
+      <div id="panel"></div>
+      <div id="results"></div>
+    </main>
+    <script>
+      const get = id => document.getElementById(id);
+      const addImage = (parent, id) => {
+        parent.insertAdjacentHTML('beforeend', `<p><img id="${id}" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="https://example.com/${id}.png" width="20" height="20"></p>`);
+      };
+      setTimeout(() => addImage(get('results'), 'late'), 1000);
+      get('open').addEventListener('click', () => {
+        setTimeout(() => get('panel').classList.add('open'), 300);
+      });
+      get('panel').addEventListener('transitionend', () => addImage(get('panel'), 'opened'));
+      get('load').addEventListener('click', () => {
+        setTimeout(() => addImage(get('results'), 'loaded'), 1500);
+      });
+    </script>
+  </body>
+</html>
