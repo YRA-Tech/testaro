@@ -491,6 +491,7 @@ export type GetBadWhat = (element: Element) => BadWhat | Promise<BadWhat>;
 declare global {
     interface Window {
         getXPath: (element: Element) => string | null | undefined;
+        getComposedElements: () => Element[];
         getAccessibleName: (element: Element) => string;
         computeAccessibleName: (element: Element) => string;
         getProtoInstance: (element: Element | null | undefined, ruleID: string, what: string, count?: number, ordinalSeverity?: number, summaryTagName?: string, outcome?: Outcome) => {

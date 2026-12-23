@@ -124,3 +124,41 @@ test('an XPath with no element step gets the fallback', () => {
     ['/comment()[1]', '/html']
   ]);
 });
+
+test('an alfa composed path keeps its shadow roots, as the catalog writes them (#267)', () => {
+  assertAll([
+    [
+      '/html[1]/body[1]/main[1]/p[1]/x-pill[2]/shadow-root()/a[1]',
+      '/html/body/main[1]/p[1]/x-pill[2]/#shadow-root/a[1]'
+    ],
+    [
+      '/html[1]/body[1]/main[1]/x-card[1]/shadow-root()/div[1]/x-pill[1]/shadow-root()/a[1]',
+      '/html/body/main[1]/x-card[1]/#shadow-root/div[1]/x-pill[1]/#shadow-root/a[1]'
+    ],
+    // A path that is already in the catalog's form is unchanged.
+    [
+      '/html/body/main[1]/p[1]/x-pill[2]/#shadow-root/a[1]',
+      '/html/body/main[1]/p[1]/x-pill[2]/#shadow-root/a[1]'
+    ]
+  ]);
+});
+
+test('a node that is not an element, in a shadow root, gets the XPath of its element (#267)', () => {
+  assertAll([
+    // A text node of an element in a shadow root: the element.
+    [
+      '/html[1]/body[1]/x-pill[1]/shadow-root()/a[1]/text()[1]',
+      '/html/body/x-pill[1]/#shadow-root/a[1]'
+    ],
+    // A text node that is a child of the shadow root, and the shadow root itself: the shadow host.
+    ['/html[1]/body[1]/x-pill[1]/shadow-root()/text()[1]', '/html/body/x-pill[1]'],
+    ['/html[1]/body[1]/x-pill[1]/shadow-root()', '/html/body/x-pill[1]']
+  ]);
+});
+
+test('elements in the shadow roots of sibling hosts stay distinct (#267)', () => {
+  assert.notEqual(
+    getNormalizedXPath('/html[1]/body[1]/x-pill[1]/shadow-root()/a[1]'),
+    getNormalizedXPath('/html[1]/body[1]/x-pill[2]/shadow-root()/a[1]')
+  );
+});

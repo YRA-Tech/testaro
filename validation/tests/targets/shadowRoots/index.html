@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en-US">
+  <head>
+    <meta charset="utf-8">
+    <title>Page with shadow roots</title>
+    <meta name="description" content="tester">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+      body { background: #fff; color: #000; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Page with shadow roots</h1>
+      <p>Two custom elements, each with a low-contrast link in an open shadow root: <x-pill></x-pill> <x-pill></x-pill></p>
+      <x-card><a href="#slotted" style="color: #b9b9b9">Slotted link</a></x-card>
+      <x-closed></x-closed>
+    </main>
+    <script>
+      // A custom element whose open shadow root holds a low-contrast link.
+      customElements.define('x-pill', class extends HTMLElement {
+        connectedCallback() {
+          if (! this.shadowRoot) {
+            const root = this.attachShadow({mode: 'open'});
+            root.innerHTML = '<style>a { color: #b9b9b9; }</style><a href="#pill">Pill link</a>';
+          }
+        }
+      });
+      // A custom element whose open shadow root holds an image with no text alternative, another custom element with a shadow root of its own, and a slot for the link in the page.
+      customElements.define('x-card', class extends HTMLElement {
+        connectedCallback() {
+          if (! this.shadowRoot) {
+            const root = this.attachShadow({mode: 'open'});
+            root.innerHTML = '<div class="card"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="60" height="40"><x-pill></x-pill><slot></slot></div>';
+          }
+        }
+      });
+      // A custom element whose closed shadow root holds a low-contrast link, which no tool can reach.
+      customElements.define('x-closed', class extends HTMLElement {
+        connectedCallback() {
+          const root = this.attachShadow({mode: 'closed'});
+          root.innerHTML = '<a href="#closed" style="color: #b9b9b9">Closed link</a>';
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -134,7 +134,8 @@ pauses, and pass-to-pass comparisons between modalities are designed to slot in 
   `getChangedRoots(report, k)`, which converts the structure roots of the diff between
   checkpoints `k - 1` and `k` to CSS selectors (`/html/body/main[1]/div[2]` becomes
   `html > body > main:nth-of-type(1) > div:nth-of-type(2)`, exact because `getXPath`
-  subscripts among same-tag siblings, which is what `nth-of-type` counts) and gives them to
+  subscripts among same-tag siblings, which is what `nth-of-type` counts; a root that is in a
+  shadow root has no selector, so its outermost shadow host takes its place) and gives them to
   the tool as the job-time `report.scope` when the tool is in `toolScopes` (`procs/job.js`:
   axe, surea11y, testaro). The act records `data.scope`; when the act cannot be scoped (no
   previous checkpoint, no change, more than `maxRoots` = 50 roots, an XPath with no selector,
