@@ -107,6 +107,7 @@ These are TypeScript sources, and their `.js` and `.d.ts` outputs are committed 
 - `procs/dateTime.ts`
 - `procs/doActs.ts`
 - `procs/doTestAct.ts`
+- `procs/enterText.ts`
 - `procs/error.ts`
 - `procs/flow.ts`
 - `procs/getSource.ts`
@@ -147,6 +148,7 @@ Long comments are not broken into multiple lines per paragraph.
 | `dirWatch.ts` | Watches a directory for jobs and saves their reports |
 | `netWatch.ts` | Polls a server for jobs and submits their reports |
 | `procs/actDo.ts` | Performs the acts that operate on a live page; replays a checkpoint's acts |
+| `procs/enterText.ts` | Replaces the value of a text field for a `text` act with `clear`, only while the field has the focus |
 | `procs/catalog.ts` | Builds the element catalog from the DOM (checkpoint 0, and any live page for later checkpoints) |
 | `procs/checkpoint.ts` | Snapshots a live page as a checkpoint |
 | `procs/config.ts` | Shared configuration values |

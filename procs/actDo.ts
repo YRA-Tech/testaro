@@ -11,6 +11,8 @@
 // IMPORTS
 
 import type {ElementHandle, Page} from 'playwright';
+import {enterText, textEntryMessages} from './enterText';
+import type {TextEntryError} from './enterText';
 import {addError} from './error';
 // Function to take a full-page screenshot.
 import {shoot} from './shoot';
@@ -632,18 +634,29 @@ export const doInteractionAct = async ({
           }
           // Otherwise:
           else {
-            // Enter the text, replacing any existing value if the act says so.
+            // Enter the text, replacing any existing value if the act says so. (Text that is added to a value is typed key by key, each key into whatever has the focus when it is pressed.)
+            let entryError: TextEntryError | '' = '';
             if (act.clear) {
-              await selection.fill(what);
+              entryError = await enterText({page, element: selection, text: what});
             }
             else {
               await selection.type(what);
             }
-            report.jobData!.presses! += what.length;
-            act.result.success = true;
-            act.result.move = 'entered';
-            // If the input is a search input:
-            if (type === 'search') {
+            // If it was not entered, fail the act, without revealing the text.
+            if (entryError) {
+              act.result.success = false;
+              act.result.error = entryError;
+              act.result.message = textEntryMessages[entryError];
+              console.log(act.result.message);
+            }
+            // Otherwise, i.e. if it was entered:
+            else {
+              report.jobData!.presses! += what.length;
+              act.result.success = true;
+              act.result.move = 'entered';
+            }
+            // If it was entered in a search input:
+            if (! entryError && type === 'search') {
               // Press the Enter key and wait for a network to be idle.
               await doAndWait(false);
             }

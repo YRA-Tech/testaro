@@ -96,8 +96,11 @@ prevents the test act with `checkpoint replay failed at act N (…)` and is not 
 
 The act executors live in `procs/actDo.js` and take an `interaction` option
 (`{modality: 'efficient'}` today), recorded on each checkpoint so replay uses the same
-modality. Low-level events (`mousedown`/`mouseup`), emulated human mouse travel and key
-pauses, and pass-to-pass comparisons between modalities are designed to slot in there.
+modality. `procs/enterText.js`, which replaces a field's value in one call in the page and
+sends no key events, belongs to `efficient` alone: a modality that imitates keystrokes needs
+its own way to enter text. Low-level events (`mousedown`/`mouseup`), emulated human mouse
+travel and key pauses, and pass-to-pass comparisons between modalities are designed to slot
+in there.
 
 ## Phases
 
