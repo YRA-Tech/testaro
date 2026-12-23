@@ -134,8 +134,10 @@ export interface Interaction {
   A checkpoint: a page state reached by the job's serial acts, snapshotted (catalog, page
   image, ARIA snapshot) and tested by the test acts that follow it. Checkpoint 0 is the job
   target as launched; a checkpoint act creates each later one. A navigation checkpoint was
-  reached by navigation alone and needs no replay; an interaction checkpoint was reached by
-  acts on a page, which a test act's browser replays after navigating to launchURL.
+  reached by navigation alone, so a test act's browser navigates to its url; an interaction
+  checkpoint was reached by acts on a page, so the browser navigates to launchURL. The browser
+  then replays the acts of replay: the interactions, and the waits (wait and state acts)
+  before, between and after them. A navigation checkpoint can have waits there, and nothing else.
 */
 export interface Checkpoint {
   index: number;
@@ -155,6 +157,9 @@ export interface Checkpoint {
   ariaSnapshot: string;
   domDigest?: string;
   elapsedMs: number;
+  // Whether the page stopped changing before it was snapshotted, and the milliseconds waited for that. Absent from checkpoint 0, for which the launch waits.
+  settled?: boolean;
+  settleMs?: number;
   testActs: number[];
   // Job-time: the structure diff with the previous checkpoint, moved into report.flow at job end.
   structure?: StructureDiff;
@@ -217,7 +222,7 @@ export interface ShootAct extends Commented {
   colorType?: number;
   action: string;
 }
-export interface StateAct extends Commented {type: 'state'; which: 'loaded' | 'idle'}
+export interface StateAct extends Commented {type: 'state'; which: 'loaded' | 'idle'; pause?: number}
 export interface TextAct extends MoveTarget {type: 'text'; what: string; clear?: boolean}
 export interface URLAct extends Commented {type: 'url'; which: string; id?: string}
 export interface WaitAct {type: 'wait'; what: 'url' | 'title' | 'body'; which: string}
@@ -447,6 +452,8 @@ export interface Report {
   imageScale?: number;
   // Whether Chromium runs stealth evasions (default true; Chromium only).
   stealth?: boolean;
+  // Whether the pruned catalog also keeps the ancestors of the entries it keeps (default false).
+  catalogAncestors?: boolean;
   // Where test acts run (default ISOLATION, else process).
   isolation?: IsolationLevel;
   // Branded Chromium channel to run instead of the bundled build (chrome or msedge).
@@ -594,6 +601,7 @@ declare global {
   interface Window {
     // Injected by procs/launch.js for use inside page.evaluate callbacks.
     getXPath: (element: Element) => string | null | undefined;
+    getComposedElements: () => Element[];
     getAccessibleName: (element: Element) => string;
     computeAccessibleName: (element: Element) => string;
     // A standard proto-instance of a violation of a rule, with the XPath of its element if any.

@@ -13,18 +13,25 @@ import type {Page} from 'playwright';
 
 /*
   xPathScript
-  The in-page script that defines window.getXPath, shared by the launcher (which adds it as an
-  init script to every page it creates) and the checkpoint cataloguer (which defines it on a live
-  page that was launched without it). Compiled to xPathScript.js by tsc (issue #73); edit this
-  file, not the emitted one.
+  The in-page script that defines window.getXPath and window.getComposedElements, shared by the
+  launcher (which adds it as an init script to every page it creates) and the checkpoint
+  cataloguer (which defines it on a live page that was launched without it). Compiled to
+  xPathScript.js by tsc (issue #73); edit this file, not the emitted one.
+
+  The XPath of an element in an open shadow root is a composed path: the XPath of the shadow
+  host, the step #shadow-root, and the steps from the shadow root to the element, such as
+  /html/body/main[1]/x-card[2]/#shadow-root/div[1]/a[1]. It is not a valid XPath, because XPath
+  cannot enter a shadow root; the step is written so that it cannot be a tag name. The same step
+  is shadowRootStep in xPath.ts (this script runs in the page and cannot import it).
 */
 
 // FUNCTIONS
 
 /*
-  Defines window.getXPath in the page. Runs inside the page, so it must be closure-free. Its
-  source text, as tsc emits it, is what the page runs: type it only with what tsc erases
-  (contextual types and casts), never with anything that leaves code behind.
+  Defines window.getXPath and window.getComposedElements in the page. Runs inside the page, so
+  it must be closure-free. Its source text, as tsc emits it, is what the page runs: type it only
+  with what tsc erases (contextual types, annotations and casts), never with anything that
+  leaves code behind.
 */
 const installGetXPath = () => {
   window.getXPath = element => {
@@ -44,8 +51,12 @@ const installGetXPath = () => {
       }
       // Otherwise, get its parent node.
       const parent = element.parentNode;
-      // If (abnormally) the parent node is not an element:
-      if (! parent || parent.nodeType !== Node.ELEMENT_NODE) {
+      // Get the shadow host, if the parent node is a shadow root.
+      const host = parent && parent.nodeType === Node.DOCUMENT_FRAGMENT_NODE
+        ? (parent as ShadowRoot).host
+        : null;
+      // If (abnormally) the parent node is neither an element nor a shadow root:
+      if (! parent || (parent.nodeType !== Node.ELEMENT_NODE && ! host)) {
         // Prepend the element (not the parent) to the segment array.
         segments.unshift(tag);
         // Stop traversing, leaving the segment array partial.
@@ -61,18 +72,39 @@ const installGetXPath = () => {
       const subscript = tag === 'body' ? '' : `[${cohort.indexOf(element) + 1}]`;
       // Prepend the element identifier to the segment array.
       segments.unshift(`${tag}${subscript}`);
-      // Continue the traversal with the parent of the current element.
-      element = parent as Element;
+      // If the parent node is a shadow root:
+      if (host) {
+        // Prepend the step that stands for the shadow root.
+        segments.unshift('#shadow-root');
+      }
+      // Continue the traversal with the shadow host or the parent of the current element.
+      element = host || parent as Element;
     }
     // Return the XPath.
     return `/${segments.join('/')}`;
   };
+  // Returns the elements of the document and of the open shadow roots in it, in tree order: a shadow host, then the elements of its shadow root, then its own descendants. document.querySelectorAll('*') does not enter a shadow root.
+  window.getComposedElements = () => {
+    const elements: Element[] = [];
+    const addElements = (root: Document | ShadowRoot) => {
+      root.querySelectorAll('*').forEach(element => {
+        elements.push(element);
+        if (element.shadowRoot) {
+          addElements(element.shadowRoot);
+        }
+      });
+    };
+    addElements(document);
+    return elements;
+  };
 };
 // The script as source text, for addInitScript and evaluate.
 export const getXPathSource: string = `(${installGetXPath.toString()})();`;
-// Defines window.getXPath on a live page if it is not already defined.
+// Defines window.getXPath and window.getComposedElements on a live page if they are not already defined.
 export const defineGetXPath = async (page: Page): Promise<void> => {
-  const isDefined = await page.evaluate(() => typeof window.getXPath === 'function');
+  const isDefined = await page.evaluate(
+    () => typeof window.getXPath === 'function' && typeof window.getComposedElements === 'function'
+  );
   if (! isDefined) {
     await page.evaluate(getXPathSource);
   }

@@ -23,6 +23,7 @@ import type {Act, Report, StandardInstance, StandardResult} from '../types';
 */
 let alfaRules = require('@siteimprove/alfa-rules').default;
 const {Audit} = require('@siteimprove/alfa-act');
+const {Node: AlfaNode} = require('@siteimprove/alfa-dom');
 const {Playwright} = require('@siteimprove/alfa-playwright');
 
 // TYPES
@@ -36,7 +37,7 @@ interface AlfaEvaluation {
   target?: {
     _members?: unknown;
     toString: () => string;
-    path: () => string;
+    path: (options?: unknown) => string;
   };
   toJSON: () => AlfaEvalItem;
 }
@@ -105,6 +106,8 @@ interface AlfaNativeResult {
 
 // CONSTANTS
 
+// The option that makes a node's path go through shadow roots to their hosts.
+const composedTraversal = AlfaNode.Traversal.of('composed');
 // The browser's rule class of each rule type of Alfa's page reader.
 const ruleClasses: Record<string, string> = {
   'font-face': 'CSSFontFaceRule',
@@ -183,7 +186,7 @@ const countAlfaRules = (rules: {type: string; rules?: unknown[]}[], counts: Reco
 /*
   Returns what Alfa did not see of the document's style sheets: for each sheet the page can read,
   the rules of each type it holds beyond those Alfa received, and the sheets nobody can read.
-  Alfa's page reader (alfa-dom 0.120.0) gives no rules for a whole sheet that contains one rule of
+  Alfa's page reader (alfa-dom 0.120.0 and 0.121.0) gives no rules for a whole sheet that contains one rule of
   a type it does not serialise, such as @container or @property (Siteimprove/alfa#2188), and none
   for rules nested in style rules (Siteimprove/alfa#1752). Sheets in shadow trees are not counted.
 */
@@ -328,7 +331,8 @@ export const reporter = async (page: Page, report: Report, actIndex: number) => 
           }
           // Add properties of the evaluation to the item.
           item.code = code;
-          item.path = targetClass.path();
+          // Get the path of the target through the shadow roots that contain it (#267): /html[1]/body[1]/x-card[2]/shadow-root()/a[1]. Without the option, the path of a node in a shadow tree starts at its shadow root (/a[1]), so the same path stood for unrelated elements. Frames are not entered: the path of a node in a frame starts at the document of the frame, as before.
+          item.path = targetClass.path(composedTraversal);
           // Add the item to the items of the native result.
           nativeResult.items.push(item);
           // If standard results are to be reported:

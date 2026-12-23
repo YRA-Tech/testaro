@@ -75,6 +75,8 @@ The catalog maps XPaths to element metadata. Each tool uses a different approach
 - `axe`, `htmlcs`, `ibm`, `nuVal`, `nuVnu`, `qualWeb`: Testaro stamps `data-xpath` attributes on all elements before the tool runs.
 - `testaro`: each rule reports XPaths directly.
 
+An element in an open shadow root has a composed path, with a `#shadow-root` step after each shadow host (`/html/body/x-card[1]/#shadow-root/a[1]`; `shadowRootStep` in `procs/xPath.ts`). It is not a valid XPath: do not pass it to an XPath locator. `window.getComposedElements()` lists the elements of the page with those in open shadow roots; `document.querySelectorAll('*')` does not enter them.
+
 ### Environment (`.env`)
 
 Key variables:
@@ -106,6 +108,7 @@ These are TypeScript sources, and their `.js` and `.d.ts` outputs are committed 
 - `procs/dateTime.ts`
 - `procs/doActs.ts`
 - `procs/doTestAct.ts`
+- `procs/enterText.ts`
 - `procs/error.ts`
 - `procs/flow.ts`
 - `procs/getSource.ts`
@@ -113,6 +116,7 @@ These are TypeScript sources, and their `.js` and `.d.ts` outputs are committed 
 - `procs/launch.ts`
 - `procs/nu.ts`
 - `procs/scope.ts`
+- `procs/settle.ts`
 - `procs/shoot.ts`
 - `procs/standard.ts`
 - `procs/styleConsistency.ts`
@@ -146,8 +150,10 @@ Long comments are not broken into multiple lines per paragraph.
 | `dirWatch.ts` | Watches a directory for jobs and saves their reports |
 | `netWatch.ts` | Polls a server for jobs and submits their reports |
 | `procs/actDo.ts` | Performs the acts that operate on a live page; replays a checkpoint's acts |
+| `procs/enterText.ts` | Replaces the value of a text field for a `text` act with `clear`, only while the field has the focus |
 | `procs/catalog.ts` | Builds the element catalog from the DOM (checkpoint 0, and any live page for later checkpoints) |
 | `procs/checkpoint.ts` | Snapshots a live page as a checkpoint |
+| `procs/settle.ts` | Waits until a page stops changing, before a checkpoint and after a replay |
 | `procs/config.ts` | Shared configuration values |
 | `procs/doActs.ts` | Iterates acts; forks child for each tool; assigns test acts to checkpoints |
 | `procs/doTestAct.ts` | Child-process entry point for tool invocations |

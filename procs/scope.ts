@@ -10,6 +10,7 @@
 // IMPORTS
 
 import type {CatalogEntry, Report, ScopeData, StructureDiff} from '../types';
+import {shadowRootStep} from './xPath';
 
 /*
   scope
@@ -36,6 +37,8 @@ export const maxRoots = 50;
 const isDescendant = (pathID: string, ancestorPathID: string): boolean => pathID.startsWith(`${ancestorPathID}/`);
 // Returns the XPath of the parent of an element, or '' for the root.
 const parentOf = (pathID: string): string => pathID.slice(0, pathID.lastIndexOf('/')) || '';
+// Returns the XPath of an element that is not in a shadow root: of the element itself, or, for one in a shadow root, of its outermost shadow host.
+export const getLightPathID = (pathID: string): string => pathID.split(`/${shadowRootStep}/`)[0];
 // Returns the catalog entries of a checkpoint, keyed by XPath.
 const getEntriesByPath = (report: Report, checkpointIndex: number): Record<string, CatalogEntry> => {
   const entries: Record<string, CatalogEntry> = {};
@@ -171,9 +174,10 @@ export const getCommonAncestor = (pathIDs: string[]): string => {
 };
 /*
   Returns the subtree roots a changed-scope test act at a checkpoint is to test: the CSS
-  selectors of the roots of the structure diff between the checkpoint and the previous one.
-  applied is false, with a reason, when the act cannot be scoped: no previous checkpoint, no
-  change at all, too many roots (maxRoots), or a root whose XPath cannot become a selector.
+  selectors of the roots of the structure diff between the checkpoint and the previous one,
+  with the outermost shadow host in place of each root that is in a shadow root. applied is
+  false, with a reason, when the act cannot be scoped: no previous checkpoint, no change at
+  all, too many roots (maxRoots), or a root whose XPath cannot become a selector.
   checkpointIndex comes from doActs, which may pass null or undefined for a test act outside
   the checkpoints.
 */
@@ -187,7 +191,11 @@ export const getChangedRoots = (report: Report, checkpointIndex: number | null |
   const diff = checkpoint && checkpoint.structure
     ? checkpoint.structure
     : getStructureDiff(report, (checkpointIndex as number) - 1, checkpointIndex as number);
-  const {roots: pathIDs} = diff;
+  // A root in a shadow root is replaced by its outermost shadow host: the path of such a root is not an XPath and has no CSS selector (#267), and a tool that tests the host tests its shadow tree. The hosts are collapsed again to their outermost members.
+  const hostPathIDs = Array.from(new Set(diff.roots.map(getLightPathID)));
+  const pathIDs = hostPathIDs
+  .filter(pathID => ! hostPathIDs.some(other => isDescendant(pathID, other)))
+  .sort();
   if (! pathIDs.length) {
     return {applied: false, reason: 'no change since the previous checkpoint', roots: [], pathIDs};
   }

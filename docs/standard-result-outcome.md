@@ -21,7 +21,7 @@ they are sure it is a defect (certainty). Every Testaro adapter used to fold cer
 | qualWeb act-rules | warning | 1 | failed | 3 |
 | qualWeb best-practices | warning | 0 | failed | 1 |
 | wave | alert | 0 | error, contrast | 3 |
-| ed11y | dismissable warning | 0 | error | 2 |
+| ed11y | warning | 0 | error | 2 |
 | nuVal, nuVnu | info | 0 | error | 3 |
 
 So severity 0 meant "definitely minor" for some tools and "possibly critical" for others, and
@@ -77,7 +77,7 @@ and `standardResult.outcomeTotals = {failed, cantTell}` (count-weighted).
   `cantTell`; alfa `cantTell` → `cantTell` (the adapter no longer rewrites the rule ID to
   `cantTell` / `cantTellTextContrast` or prefixes `what`; r66 and r69 carry
   `judgement-required`); aslint warning, qualWeb warning, wave alert, nuVal/nuVnu info →
-  `cantTell`; ed11y dismissable warning → `cantTell` with `judgement-required`.
+  `cantTell`; ed11y warning → `cantTell` with `judgement-required`.
 - surea11y forwards `uncertainty.code` and `uncertainty.needed` (occurrence first, then check).
   Its `confidence` value is dropped as non-portable.
 - Testaro's own rules default to `failed`. An `allRules` entry may set `outcome` and

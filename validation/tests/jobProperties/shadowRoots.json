@@ -1,0 +1,376 @@
+{
+  "rule": "shadowRoots",
+  "timeLimit": 150,
+  "what": "each tool cites an element in an open shadow root by a path of its own, through its shadow hosts, with a catalog entry that has the element's start tag and box (#267). The page has two custom elements with a low-contrast link in an open shadow root, a third whose shadow root holds an image with no text alternative, another such custom element (a shadow root in a shadow root) and a slot, a low-contrast link in the page that the slot shows, and a custom element with a closed shadow root, whose link no tool can reach. Before, axe, ibm and qualWeb cited the html element for the elements in shadow roots, and alfa and ed11y cited a path that started at the shadow root, so that different elements had one path. The path of the slotted link, which is not in a shadow root, is the same as before.",
+  "acts": [
+    {
+      "type": "launch",
+      "browserID": "chromium",
+      "target": {
+        "url": "file://validation/tests/targets/shadowRoots/index.html",
+        "what": "page with shadow roots"
+      }
+    },
+    {
+      "type": "test",
+      "which": "axe",
+      "what": "data-xpath attributes, found from the target of axe",
+      "detailLevel": 2,
+      "rules": [
+        "color-contrast",
+        "image-alt"
+      ],
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "standardResult.instances.length",
+          "=",
+          5
+        ],
+        [
+          "standardResult.instances.0.ruleID",
+          "=",
+          "color-contrast"
+        ],
+        [
+          "standardResult.instances.0.pathID",
+          "=",
+          "/html/body/main[1]/p[1]/x-pill[1]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.1.ruleID",
+          "=",
+          "color-contrast"
+        ],
+        [
+          "standardResult.instances.1.pathID",
+          "=",
+          "/html/body/main[1]/p[1]/x-pill[2]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.2.ruleID",
+          "=",
+          "color-contrast"
+        ],
+        [
+          "standardResult.instances.2.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/#shadow-root/div[1]/x-pill[1]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.3.ruleID",
+          "=",
+          "color-contrast"
+        ],
+        [
+          "standardResult.instances.3.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/a[1]"
+        ],
+        [
+          "standardResult.instances.4.ruleID",
+          "=",
+          "image-alt"
+        ],
+        [
+          "standardResult.instances.4.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/#shadow-root/div[1]/img[1]"
+        ],
+        [
+          "standardResult.instances.0.startTag",
+          "=",
+          "<a href=\"#pill\">"
+        ],
+        [
+          "standardResult.instances.0.boxID",
+          "!",
+          ""
+        ],
+        [
+          "standardResult.instances.0.text",
+          "=",
+          "Pill link"
+        ],
+        [
+          "standardResult.instances.4.tagName",
+          "=",
+          "IMG"
+        ]
+      ]
+    },
+    {
+      "type": "test",
+      "which": "alfa",
+      "what": "the composed path that Alfa reports",
+      "rules": [
+        "r2",
+        "r69"
+      ],
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "standardResult.instances.length",
+          "=",
+          5
+        ],
+        [
+          "standardResult.instances.0.ruleID",
+          "=",
+          "r2"
+        ],
+        [
+          "standardResult.instances.0.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/#shadow-root/div[1]/img[1]"
+        ],
+        [
+          "standardResult.instances.1.ruleID",
+          "=",
+          "r69"
+        ],
+        [
+          "standardResult.instances.1.pathID",
+          "=",
+          "/html/body/main[1]/p[1]/x-pill[1]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.2.ruleID",
+          "=",
+          "r69"
+        ],
+        [
+          "standardResult.instances.2.pathID",
+          "=",
+          "/html/body/main[1]/p[1]/x-pill[2]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.3.ruleID",
+          "=",
+          "r69"
+        ],
+        [
+          "standardResult.instances.3.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/#shadow-root/div[1]/x-pill[1]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.4.ruleID",
+          "=",
+          "r69"
+        ],
+        [
+          "standardResult.instances.4.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/a[1]"
+        ],
+        [
+          "standardResult.instances.0.startTag",
+          "=",
+          "<img src=\"data:image/gif;base64,R0lGODlhAQABAAAAACw=\" width=\"60\" height=\"40\">"
+        ],
+        [
+          "standardResult.instances.1.startTag",
+          "=",
+          "<a href=\"#pill\">"
+        ],
+        [
+          "standardResult.instances.1.boxID",
+          "!",
+          ""
+        ]
+      ]
+    },
+    {
+      "type": "test",
+      "which": "ibm",
+      "what": "data-xpath attributes in the snippets of the tool",
+      "withItems": true,
+      "withNewContent": false,
+      "rules": [
+        "img_alt_valid",
+        "text_contrast_sufficient"
+      ],
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "standardResult.instances.length",
+          "=",
+          5
+        ],
+        [
+          "standardResult.instances.0.ruleID",
+          "=",
+          "text_contrast_sufficient"
+        ],
+        [
+          "standardResult.instances.0.pathID",
+          "=",
+          "/html/body/main[1]/p[1]/x-pill[1]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.1.ruleID",
+          "=",
+          "text_contrast_sufficient"
+        ],
+        [
+          "standardResult.instances.1.pathID",
+          "=",
+          "/html/body/main[1]/p[1]/x-pill[2]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.2.ruleID",
+          "=",
+          "img_alt_valid"
+        ],
+        [
+          "standardResult.instances.2.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/#shadow-root/div[1]/img[1]"
+        ],
+        [
+          "standardResult.instances.3.ruleID",
+          "=",
+          "text_contrast_sufficient"
+        ],
+        [
+          "standardResult.instances.3.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/#shadow-root/div[1]/x-pill[1]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.4.ruleID",
+          "=",
+          "text_contrast_sufficient"
+        ],
+        [
+          "standardResult.instances.4.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/a[1]"
+        ],
+        [
+          "standardResult.instances.2.startTag",
+          "=",
+          "<img src=\"data:image/gif;base64,R0lGODlhAQABAAAAACw=\" width=\"60\" height=\"40\">"
+        ]
+      ]
+    },
+    {
+      "type": "test",
+      "which": "qualWeb",
+      "what": "data-xpath attributes in the code of the tool",
+      "withNewContent": false,
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "standardResult.instances.length",
+          "=",
+          16
+        ],
+        [
+          "standardResult.instances.1.ruleID",
+          "=",
+          "QW-ACT-R17"
+        ],
+        [
+          "standardResult.instances.1.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/#shadow-root/div[1]/img[1]"
+        ],
+        [
+          "standardResult.instances.2.ruleID",
+          "=",
+          "QW-ACT-R37"
+        ],
+        [
+          "standardResult.instances.2.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/a[1]"
+        ],
+        [
+          "standardResult.instances.3.ruleID",
+          "=",
+          "QW-ACT-R37"
+        ],
+        [
+          "standardResult.instances.3.pathID",
+          "=",
+          "/html/body/main[1]/p[1]/x-pill[1]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.4.ruleID",
+          "=",
+          "QW-ACT-R37"
+        ],
+        [
+          "standardResult.instances.4.pathID",
+          "=",
+          "/html/body/main[1]/p[1]/x-pill[2]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.5.ruleID",
+          "=",
+          "QW-ACT-R37"
+        ],
+        [
+          "standardResult.instances.5.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/#shadow-root/div[1]/x-pill[1]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.3.startTag",
+          "=",
+          "<a href=\"#pill\">"
+        ]
+      ]
+    },
+    {
+      "type": "test",
+      "which": "ed11y",
+      "what": "window.getXPath; also reports the three links to missing places in the page",
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "standardResult.instances.length",
+          "=",
+          4
+        ],
+        [
+          "standardResult.instances.0.ruleID",
+          "=",
+          "QA_IN_PAGE_LINK"
+        ],
+        [
+          "standardResult.instances.0.pathID",
+          "=",
+          "/html/body/main[1]/p[1]/x-pill[1]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.3.ruleID",
+          "=",
+          "MISSING_ALT"
+        ],
+        [
+          "standardResult.instances.3.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/#shadow-root/div[1]/img[1]"
+        ],
+        [
+          "standardResult.instances.3.startTag",
+          "=",
+          "<img src=\"data:image/gif;base64,R0lGODlhAQABAAAAACw=\" width=\"60\" height=\"40\">"
+        ]
+      ]
+    }
+  ]
+}

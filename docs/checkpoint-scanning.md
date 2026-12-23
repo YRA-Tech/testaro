@@ -45,12 +45,22 @@ A checkpoint is a **navigation checkpoint** when the page was reached by navigat
 checkpoint** when acts on a page (button, link, text, press, reveal, …) reached it. The
 distinction decides how a test act's browser reaches the state:
 
-- Navigation checkpoint: the child navigates to the checkpoint's URL. Every tool runs.
+- Navigation checkpoint: the child navigates to the checkpoint's URL. Every tool runs. If the
+  job waited (a `wait` or `state` act) between the navigation and the checkpoint, `replay`
+  lists the waits, and the child repeats them.
 - Interaction checkpoint: the child navigates to the URL the interaction started from
   (`launchURL`) and **replays** the recorded interaction acts (`replay`, act indexes) before
   running the tool. The replay happens inside `launchOnce` after navigation and before any
   `data-xpath` stamping, so elements the acts reveal or create are stamped like the rest,
   and every per-rule relaunch of a contaminating testaro rule replays automatically.
+
+A replay repeats the waits as well as the interactions, because the state after an
+interaction can depend on the time the page was given. A wait that was not fulfilled is not
+recorded, except that a `state` act with a `pause` is recorded for its pause. A recorded wait
+that is not fulfilled in a replay does not make the replay fail. `makeCheckpoint` waits for
+the page to settle (`procs/settle.js`) before it takes its snapshot, and `replayActs` does so
+after the last act. The time limit of a test act is extended by what the recorded waits took
+and by the time allowed for settling (`getReplayWaitMs`), for each visit the tool may make.
 
 Replay is a re-enactment, not a restore. Server state, sessions, timers and randomness can
 make the replayed DOM differ from the snapshot. Each test act records
@@ -72,7 +82,8 @@ prevents the test act with `checkpoint replay failed at act N (…)` and is not 
 
 - `report.checkpoints[k]`: `{index, name, implicit, actIndex, launchActIndex, launchURL,
   replay, interaction: {modality}, kind: 'navigation' | 'interaction', url, title,
-  imageIndexes, catalogRange, elementCount, ariaSnapshot, domDigest, elapsedMs, testActs}`.
+  imageIndexes, catalogRange, elementCount, ariaSnapshot, domDigest, elapsedMs, settled,
+  settleMs, testActs}` (checkpoint 0 has no `settled` or `settleMs`).
 - `report.catalog` stays one flat map. Entries carry `checkpoint`; indexes come from a
   monotonic job-time counter (`report.catalogNextIndex`), so entries of different checkpoints
   never collide, and the job-time `report.pathIDs` is scoped per checkpoint so the same XPath
@@ -96,8 +107,11 @@ prevents the test act with `checkpoint replay failed at act N (…)` and is not 
 
 The act executors live in `procs/actDo.js` and take an `interaction` option
 (`{modality: 'efficient'}` today), recorded on each checkpoint so replay uses the same
-modality. Low-level events (`mousedown`/`mouseup`), emulated human mouse travel and key
-pauses, and pass-to-pass comparisons between modalities are designed to slot in there.
+modality. `procs/enterText.js`, which replaces a field's value in one call in the page and
+sends no key events, belongs to `efficient` alone: a modality that imitates keystrokes needs
+its own way to enter text. Low-level events (`mousedown`/`mouseup`), emulated human mouse
+travel and key pauses, and pass-to-pass comparisons between modalities are designed to slot
+in there.
 
 ## Phases
 
@@ -134,7 +148,8 @@ pauses, and pass-to-pass comparisons between modalities are designed to slot in 
   `getChangedRoots(report, k)`, which converts the structure roots of the diff between
   checkpoints `k - 1` and `k` to CSS selectors (`/html/body/main[1]/div[2]` becomes
   `html > body > main:nth-of-type(1) > div:nth-of-type(2)`, exact because `getXPath`
-  subscripts among same-tag siblings, which is what `nth-of-type` counts) and gives them to
+  subscripts among same-tag siblings, which is what `nth-of-type` counts; a root that is in a
+  shadow root has no selector, so its outermost shadow host takes its place) and gives them to
   the tool as the job-time `report.scope` when the tool is in `toolScopes` (`procs/job.js`:
   axe, surea11y, testaro). The act records `data.scope`; when the act cannot be scoped (no
   previous checkpoint, no change, more than `maxRoots` = 50 roots, an XPath with no selector,
@@ -175,7 +190,7 @@ pauses, and pass-to-pass comparisons between modalities are designed to slot in 
     testActs, scanAtCheckpoints, what})` maps a recorded user path of the shape yra-monitor
     stores (actions `click`, `fill`, `select`, `navigate`, `wait`, `checkpoint`, with
     Playwright selectors) to a job's acts: launch, then one act per action (`button`, `text`
-    with `clear`, `select`, `url`, `state: idle` for a pause), and for each `checkpoint`
+    with `clear`, `select`, `url`, `state: idle` with `pause` for a pause), and for each `checkpoint`
     action a `checkpoint` act (named from its label, made unique) followed by a copy of each
     requested test act, with `scope: 'changed'` downgraded to `page` at the first checkpoint.
     The `userPath` validator runs the converter's output for a fill, select, checkpoint,

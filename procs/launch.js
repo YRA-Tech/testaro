@@ -60,6 +60,7 @@ const headedBrowser = process.env.HEADED_BROWSER === 'true';
 const playwrightCore = require("playwright");
 const playwrightExtra = require("playwright-extra");
 const job_1 = require("./job");
+const settle_1 = require("./settle");
 // The in-page script defining window.getXPath.
 const xPathScript_1 = require("./xPathScript");
 // Deployment options (navigation, scanner identity, pre-scan scroll, outbound proxy).
@@ -440,7 +441,8 @@ const preparePage = async (page, { xPathNeed = 'script', needsAccessibleName = f
     }
     if (xPathNeed === 'attribute') {
         await page.evaluate(() => {
-            document.querySelectorAll('*').forEach(element => {
+            // The elements in open shadow roots are included (#267).
+            window.getComposedElements().forEach(element => {
                 element.setAttribute('data-xpath', window.getXPath(element));
             });
         });
@@ -631,6 +633,8 @@ const launchOnce = async (opts) => {
                 jobData.logCount ??= 0;
                 jobData.logSize ??= 0;
                 jobData.errorLogCount ??= 0;
+                // Record the requests under way, for waiting until the page settles.
+                (0, settle_1.trackRequests)(page);
                 // When an error is thrown, increment the count of logging errors.
                 page.on('crash', () => {
                     jobData.errorLogCount++;
@@ -736,9 +740,9 @@ const launchOnce = async (opts) => {
                         console.log(`ERROR: Pre-scan scroll failed (${error.message})`);
                     }
                 }
-                // If the launch is for a test act at a checkpoint reached by interaction:
+                // If the launch is for a test act at a checkpoint reached by interaction or after a wait:
                 const checkpoint = report.checkpoints?.[report.activeCheckpoint];
-                if (checkpoint && checkpoint.kind === 'interaction' && replay) {
+                if (checkpoint?.replay.length && replay) {
                     if (beforeReplay) {
                         await beforeReplay(page);
                     }
@@ -771,7 +775,8 @@ const launchOnce = async (opts) => {
                 if (xPathNeed === 'attribute') {
                     // Use the added script to add them.
                     await page.evaluate(() => {
-                        const elements = document.querySelectorAll('*');
+                        // The elements in open shadow roots are included (#267).
+                        const elements = window.getComposedElements();
                         elements.forEach(element => {
                             element.setAttribute('data-xpath', window.getXPath(element));
                         });

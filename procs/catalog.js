@@ -8,17 +8,28 @@
   SPDX-License-Identifier: MIT
 */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.pruneCatalog = exports.pruneCheckpoint = exports.getCatalog = exports.catalogPage = exports.getAriaSnapshot = void 0;
+exports.pruneCatalog = exports.pruneCheckpoint = exports.getCatalog = exports.catalogPage = exports.getAriaSnapshot = exports.ariaSnapshotTimeLimit = void 0;
 // Module to close and launch browsers.
 const launch_1 = require("./launch");
 const shoot_1 = require("./shoot");
 // Function to define window.getXPath on a live page.
 const xPathScript_1 = require("./xPathScript");
 // CONSTANTS
+// How long an ARIA snapshot may take, in milliseconds.
+exports.ariaSnapshotTimeLimit = 60000;
 // The ARIA snapshot of a page, for checkpoints; empty if the browser cannot make one.
 const getAriaSnapshot = async (page) => {
     try {
-        return await page.locator('body').ariaSnapshot();
+        /*
+          Snapshot the body, or the frameset of a frameset document, which has no body element; a
+          document with neither, such as an SVG or XML document, is snapshotted from its root. A
+          locator waits for its element to exist, and launch disables default timeouts, so a
+          locator of a body that a document lacks waited without end, and the job with it (#262).
+          The time limit bounds any such wait; on a timeout the catch below returns ''.
+        */
+        const bodyOrFrameset = page.locator('body, frameset');
+        const root = await bodyOrFrameset.count() ? bodyOrFrameset.first() : page.locator(':root');
+        return await root.ariaSnapshot({ timeout: exports.ariaSnapshotTimeLimit });
     }
     catch (error) {
         console.log(`ERROR: ARIA snapshot failed (${error.message})`);
@@ -50,8 +61,20 @@ const catalogPage = async (page, report, { checkpoint, restoreDetails }) => {
     // Get a catalog of the elements in the page and a map of path IDs to catalog indexes.
     console.log(`Creating catalog for checkpoint ${checkpoint}`);
     const { cat: entries, pathIDs, elementCount } = await page.evaluate(({ startIndex, checkpoint }) => {
-        // HTMLElement covers the innerText reads below; SVG-only members are guarded.
-        const elements = Array.from(document.querySelectorAll('*'));
+        // The elements of the page, with those in open shadow roots, which document.querySelectorAll('*') does not reach: without an entry of their own, each tool's findings on them cited the html element or a stub (#267). HTMLElement covers the innerText reads below; SVG-only members are guarded.
+        const elements = window.getComposedElements();
+        // Returns whether an element is in the body, directly or through the shadow hosts that contain it (closest does not leave a shadow root).
+        const isInBody = (element) => {
+            let current = element;
+            while (current) {
+                if (current.closest('body')) {
+                    return true;
+                }
+                const root = current.getRootNode();
+                current = root instanceof ShadowRoot ? root.host : null;
+            }
+            return false;
+        };
         // Initialize a catalog.
         const cat = {};
         // Initialize a map of path IDs to catalog indexes.
@@ -77,7 +100,7 @@ const catalogPage = async (page, report, { checkpoint, restoreDetails }) => {
             // Get its start tag.
             const startTag = element.outerHTML?.replace(/^.*?</s, '<').replace(/>.*$/s, '>') ?? '';
             // Get whether it is eligible for text-fragment acquisition.
-            const isTextable = element.closest('body')
+            const isTextable = isInBody(element)
                 && !element.closest('svg')
                 && !['SCRIPT', 'STYLE', 'svg'].includes(element.tagName);
             const innerText = isTextable
@@ -309,6 +332,34 @@ const getCitedIndexes = (report, checkpoint = null) => {
     return citedElementIndexes;
 };
 /*
+  Adds to a set of catalog indexes the indexes of the ancestors of the entries it names: for each entry, the entries of the same checkpoint whose pathID is a step of its own, such as /html/body/main[1] for /html/body/main[1]/p[2]. An ancestor that the catalog lacks is skipped, and those above it are still added. Used when the job's catalogAncestors property is true, so that a report shows the elements that contain each reported element, such as the component that the element is a part of.
+*/
+const addAncestorIndexes = (catalog, indexes) => {
+    // Map the XPaths of each checkpoint to catalog indexes.
+    const indexOfPath = new Map();
+    Object.keys(catalog).forEach(index => {
+        const { checkpoint, pathID } = catalog[index];
+        if (pathID) {
+            indexOfPath.set(`${checkpoint ?? 0} ${pathID}`, index);
+        }
+    });
+    // For each entry named in the set:
+    [...indexes].forEach(index => {
+        const { checkpoint, pathID } = catalog[index] ?? {};
+        if (pathID) {
+            const steps = pathID.split('/');
+            // For each of its ancestors, from its parent up to the html element:
+            for (let stepCount = steps.length - 1; stepCount > 1; stepCount--) {
+                const ancestorIndex = indexOfPath.get(`${checkpoint ?? 0} ${steps.slice(0, stepCount).join('/')}`);
+                // If the catalog has it, add its index to the set.
+                if (ancestorIndex !== undefined) {
+                    indexes.add(ancestorIndex);
+                }
+            }
+        }
+    });
+};
+/*
   Prunes the entries of one checkpoint that no test act of that checkpoint cites, and drops
   its job-time XPath map. Called when the next checkpoint is created: test acts belong to the
   latest checkpoint, so no later act can cite the earlier one, and pruning it then bounds the
@@ -318,6 +369,10 @@ const getCitedIndexes = (report, checkpoint = null) => {
 const pruneCheckpoint = (report, checkpoint) => {
     const { catalog } = report;
     const cited = getCitedIndexes(report, checkpoint);
+    // If the job asks for the ancestors of the cited entries, keep them too.
+    if (report.catalogAncestors === true) {
+        addAncestorIndexes(catalog, cited);
+    }
     let prunedCount = 0;
     Object.keys(catalog).forEach(elementIndex => {
         if (catalog[elementIndex].checkpoint === checkpoint && !cited.has(elementIndex)) {
@@ -337,13 +392,17 @@ const pruneCatalog = (report) => {
     // The catalog always exists by pruning time (getCatalog ran at job start).
     const { catalog } = report;
     const citedElementIndexes = getCitedIndexes(report);
+    // If the job asks for the ancestors of the cited entries, keep them too.
+    if (report.catalogAncestors === true) {
+        addAncestorIndexes(catalog, citedElementIndexes);
+    }
     // Delete the temporary job-time properties of the report.
     delete report.pathIDs;
     delete report.catalogNextIndex;
     delete report.activeCheckpoint;
     // For each element in the catalog:
     Object.keys(catalog).forEach(elementIndex => {
-        // If it is not cited by any instance or by any cited element:
+        // If it is not cited by any instance or by any cited element, and is not kept as an ancestor:
         if (!citedElementIndexes.has(elementIndex)) {
             // Delete it in the catalog.
             delete catalog[elementIndex];

@@ -19,19 +19,32 @@ import type {Catalog, Report} from '../types';
   file, not the emitted one.
 */
 
+// CONSTANTS
+
+// The step that stands for an open shadow root in the path of an element within it, as window.getXPath (xPathScript.ts) writes it: /html/body/main[1]/x-card[2]/#shadow-root/a[1]. It cannot be a tag name.
+export const shadowRootStep = '#shadow-root';
+
 // FUNCTIONS
 
-// Normalizes an XPath that a tool reports (alfa, aslint) to the form in which the catalog writes the XPath of an element (window.getXPath in xPathScript.ts): tag names in lower case, no subscript on html and body, a subscript on every other step. An XPath of a node that is not an element (a text node, a comment, an attribute) becomes the XPath of the element that the node belongs to.
+// Normalizes an XPath that a tool reports (alfa, aslint) to the form in which the catalog writes the XPath of an element (window.getXPath in xPathScript.ts): tag names in lower case, no subscript on html and body, a subscript on every other step. An XPath of a node that is not an element (a text node, a comment, an attribute) becomes the XPath of the element that the node belongs to. A step for a shadow root, which Alfa writes as shadow-root() in a composed path, becomes shadowRootStep, with no subscript.
 export const getNormalizedXPath = (xPath: string | null | undefined): string => {
   if (xPath) {
     if (xPath === '/') {
       xPath = '/html';
     }
     xPath = xPath.replace(/^\.\/\//, '/');
-    const segments = xPath.split('/');
+    // Write each step for a shadow root as the catalog writes it.
+    const segments = xPath
+    .split('/')
+    .map(segment => segment === 'shadow-root()' ? shadowRootStep : segment);
     // If the final segment is an attribute (@alt) or a node test (text()[1], comment(), node()[2]) and so not an element (issue #245):
     if (/^@|^[\w-]+\(\)/.test(segments[segments.length - 1])) {
       // Remove it, so that the XPath is that of the element that the node belongs to.
+      segments.pop();
+    }
+    // If the final segment is now a shadow root (the node was a child of the shadow root, or the shadow root itself):
+    if (segments[segments.length - 1] === shadowRootStep) {
+      // Remove it, so that the XPath is that of the shadow host.
       segments.pop();
     }
     // Initialize an array of normalized segments.
@@ -47,8 +60,12 @@ export const getNormalizedXPath = (xPath: string | null | undefined): string => 
         // Add it without its subscript to the array.
         normalizedSegments.push(segment.replace(/\[1\]$/, ''));
       }
-      // Otherwise, if the segment is empty or html or body or ends with a subscript:
-      else if (segment === '' || ['html', 'body'].includes(segment) || segment.endsWith(']')) {
+      // Otherwise, if the segment is empty or html or body or a shadow root or ends with a subscript:
+      else if (
+        segment === ''
+        || ['html', 'body', shadowRootStep].includes(segment)
+        || segment.endsWith(']')
+      ) {
         // Add it to the array.
         normalizedSegments.push(segment);
       }

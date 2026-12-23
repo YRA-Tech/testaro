@@ -84,6 +84,7 @@ export declare const actSpecs: {
         }];
         state: [string, {
             which: [true, "string", "isState", string];
+            pause: [false, "number", "", string];
             what: [false, "string", "hasLength", string];
         }];
         test: [string, {

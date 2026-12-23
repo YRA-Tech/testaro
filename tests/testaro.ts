@@ -18,6 +18,7 @@
 
 // Shared configuration for timeout multiplier.
 import type {Page} from 'playwright';
+import {getReplayWaitMs} from '../procs/checkpoint';
 import {applyMultiplier, ruleLaunchRetries} from '../procs/config';
 import {browserClose, launch, preparePage} from '../procs/launch';
 // Function to get an empty standard result.
@@ -603,9 +604,9 @@ process.on('unhandledRejection', reason => {
 
 // FUNCTIONS
 
-// Tests a rule within its time limit and returns the rule, its test result, and its report.
+// Tests a rule within its time limit and returns the rule, its test result, and its report. The limit is extended by any extra milliseconds.
 const testRule = async (
-  rule: RuleMeta, ruleArgs: unknown[], onTimeout?: () => void
+  rule: RuleMeta, ruleArgs: unknown[], onTimeout?: () => void, extraMs = 0
 ): Promise<RuleTest> => {
   // Initialize the rule result.
   const ruleResult: RuleTestResult = {
@@ -622,7 +623,7 @@ const testRule = async (
   let timeout: NodeJS.Timeout | undefined;
   try {
     // Apply a time limit to the test.
-    const timeLimit = applyMultiplier(1000 * rule.timeOut);
+    const timeLimit = applyMultiplier(1000 * rule.timeOut) + extraMs;
     // If the time limit expires during the test:
     const timer = new Promise<{timedOut: true}>(resolve => {
       timeout = setTimeout(() => {
@@ -875,7 +876,10 @@ export const reporter = async (page: Page | null | undefined, report: Report, ac
         // Add them to the argument array.
         ruleArgs.push(... args![rule.id]);
       }
-      return testRule(rule, ruleArgs, () => aborter.abort());
+      // The rule visits the page itself, so its time limit must cover the waits of a replay.
+      return testRule(
+        rule, ruleArgs, () => aborter.abort(), getReplayWaitMs(report, report.activeCheckpoint)
+      );
     });
     // Initialize the tests of the serial rules.
     const ruleTests: RuleTest[] = [];

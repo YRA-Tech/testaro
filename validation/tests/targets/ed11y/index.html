@@ -1,0 +1,33 @@
+<!DOCTYPE HTML>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Page with defects that Editoria11y reports</title>
+    <meta name="description" content="tester">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script>
+      // Imitate a page outside a secure context, such as an http page, where crypto.subtle does not exist.
+      Object.defineProperty(window.crypto, 'subtle', {value: undefined});
+      // Imitate a page that itself uses Editoria11y 3 and a module loader.
+      window.Ed11y = {owner: 'page'};
+      window.define = () => {
+        throw new Error('The tool registered itself with the module loader of the page');
+      };
+      window.define.amd = {};
+      customElements.define('ed11y-element-panel', class extends HTMLElement {});
+      // Imitate the announcement of results by the Editoria11y of the page.
+      setInterval(() => {
+        document.dispatchEvent(new CustomEvent('ed11yResults', {detail: {results: []}}));
+      }, 1);
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>Page with defects that Editoria11y reports</h1>
+      <p><img id="noAlt" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="60" height="40"></p>
+      <p>The <a id="wordLink" href="minutes.docx">minutes of the March meeting</a> are available.</p>
+      <p>The <a id="wordLinkTyped" href="budget.docx">budget (Word document)</a> is also available.</p>
+      <p>Please bring <span id="underlined" style="text-decoration: underline">sturdy gloves</span> to each session.</p>
+    </main>
+  </body>
+</html>

@@ -15,5 +15,7 @@ export interface CheckpointOptions {
     replay: number[];
     interaction: Interaction;
 }
+export declare const waitTypes: string[];
+export declare const getReplayWaitMs: (report: Report, checkpointIndex: number | null | undefined) => number;
 export declare const getDomDigest: (page: Page) => Promise<string>;
 export declare const makeCheckpoint: ({ page, report, name, actIndex, implicit, launchActIndex, launchURL, replay, interaction }: CheckpointOptions) => Promise<Checkpoint>;

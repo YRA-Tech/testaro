@@ -70,6 +70,8 @@ export interface Checkpoint {
     ariaSnapshot: string;
     domDigest?: string;
     elapsedMs: number;
+    settled?: boolean;
+    settleMs?: number;
     testActs: number[];
     structure?: StructureDiff;
 }
@@ -159,6 +161,7 @@ export interface ShootAct extends Commented {
 export interface StateAct extends Commented {
     type: 'state';
     which: 'loaded' | 'idle';
+    pause?: number;
 }
 export interface TextAct extends MoveTarget {
     type: 'text';
@@ -369,6 +372,7 @@ export interface Report {
     imageColor?: number;
     imageScale?: number;
     stealth?: boolean;
+    catalogAncestors?: boolean;
     isolation?: IsolationLevel;
     browserChannel?: 'bundled' | 'chrome' | 'msedge';
     scannerId?: string;
@@ -494,6 +498,7 @@ export type GetBadWhat = (element: Element) => BadWhat | Promise<BadWhat>;
 declare global {
     interface Window {
         getXPath: (element: Element) => string | null | undefined;
+        getComposedElements: () => Element[];
         getAccessibleName: (element: Element) => string;
         computeAccessibleName: (element: Element) => string;
         getProtoInstance: (element: Element | null | undefined, ruleID: string, what: string, count?: number, ordinalSeverity?: number, summaryTagName?: string, outcome?: Outcome) => {
