@@ -69,7 +69,7 @@ const path = __importStar(require("path"));
 // CONSTANTS
 // Milliseconds to wait between actions.
 const waits = Number.parseInt(process.env.WAITS) || 0;
-// Time limits in seconds on tools, accounting for page reloads by 6 Testaro tests.
+// Time limits in seconds on rule engines, including the page reloads of the testaro rule engine when they succeed at once. Time that launches lose to failed attempts and the waits before retries extends a limit, up to launchRetryAllowance times it (#253).
 const timeLimits = {
     alfa: 60,
     aslint: 45,
@@ -517,6 +517,26 @@ const doActs = async (report, opts = {}) => {
                 // Get its time limit, extended by the time that replays may spend on waiting.
                 const limitMs = (0, config_1.applyMultiplier)(1000 * (timeLimits[act.which] || 15))
                     + (visitCounts[act.which] ?? 1) * (0, checkpoint_1.getReplayWaitMs)(tempReport, act.checkpoint);
+                // The extension of the time limit for time that launches lose to failed attempts and the waits before retries, and its maximum (#253).
+                const maxExtensionMs = Math.round(limitMs * config_1.launchRetryAllowance);
+                let extensionMs = 0;
+                // Adds lost launch time to the extension, up to its maximum, and returns whether the extension grew.
+                const extendLimit = (ms) => {
+                    const grant = Math.min(Math.max(0, ms), maxExtensionMs - extensionMs);
+                    if (grant > 0) {
+                        extensionMs += grant;
+                        return true;
+                    }
+                    return false;
+                };
+                // Describes the time limit that was reached.
+                const timeoutDescription = () => {
+                    const totalSeconds = Math.round((limitMs + extensionMs) / 1000);
+                    const detail = extensionMs
+                        ? ` (${Math.round(limitMs / 1000)} plus ${Math.round(extensionMs / 1000)} for launch retries)`
+                        : '';
+                    return `Timed out at ${totalSeconds} seconds${detail}`;
+                };
                 // If test acts run in child processes:
                 if (isolation === 'process') {
                     let tempReportJSON = JSON.stringify(tempReport);
@@ -528,11 +548,12 @@ const doActs = async (report, opts = {}) => {
                         // string, which the child parses.)
                         const child = (0, child_process_1.fork)(`${__dirname}/doTestAct`, [reportPath, actIndex]);
                         let killTimer = null;
-                        // Start a timeout timer for the child process.
-                        const timeoutTimer = setTimeout(() => {
+                        const childStart = Date.now();
+                        // When the time limit expires, stop the child process.
+                        const onTimeout = () => {
                             if (!timedOut) {
                                 timedOut = true;
-                                console.log(`ERROR: Timed out at ${Math.round(limitMs / 1000)} seconds`);
+                                console.log(`ERROR: ${timeoutDescription()}`);
                                 child.kill('SIGTERM');
                                 killTimer = setTimeout(() => {
                                     if (!closed) {
@@ -541,7 +562,9 @@ const doActs = async (report, opts = {}) => {
                                     child.kill('SIGKILL');
                                 }, 2000);
                             }
-                        }, limitMs);
+                        };
+                        // Start a timeout timer for the child process.
+                        let timeoutTimer = setTimeout(onTimeout, limitMs);
                         // Clears any current timers.
                         const clearTimers = () => {
                             [timeoutTimer, killTimer].forEach(timer => {
@@ -552,6 +575,15 @@ const doActs = async (report, opts = {}) => {
                         };
                         // If the child process sends a message (normally Act completed):
                         child.on('message', message => {
+                            // If the message reports time that a launch lost to failed attempts and retry waits:
+                            if (message?.status === 'retryTime') {
+                                // Extend the time limit by that time, within the maximum, unless the act has ended.
+                                if (!closed && !timedOut && extendLimit(message.ms)) {
+                                    clearTimeout(timeoutTimer);
+                                    timeoutTimer = setTimeout(onTimeout, Math.max(0, childStart + limitMs + extensionMs - Date.now()));
+                                }
+                                return;
+                            }
                             if (!closed) {
                                 closed = true;
                                 clearTimers();
@@ -621,7 +653,7 @@ const doActs = async (report, opts = {}) => {
                         // Report this and, if so configured, that the job was aborted.
                         const { code, error, kind, signal } = actResult;
                         if (kind === 'close' && timedOut) {
-                            (0, error_1.addError)(false, abortAssertively, tempReport, actIndex, `Timed out at ${Math.round(limitMs / 1000)} seconds`);
+                            (0, error_1.addError)(false, abortAssertively, tempReport, actIndex, timeoutDescription());
                         }
                         else if (childFailure) {
                             (0, error_1.addError)(true, abortAssertively, tempReport, actIndex, `Failed with ${childFailure}`);
@@ -645,11 +677,22 @@ const doActs = async (report, opts = {}) => {
                     // time limit. A tool that overruns cannot be killed in-process; the act is reported
                     // as timed out and the job continues.
                     let timer;
+                    let resolveTimeout = () => { };
+                    const onTimeout = () => {
+                        timedOut = true;
+                        resolveTimeout('timedOut');
+                    };
+                    const actStart = Date.now();
                     const timeout = new Promise(resolve => {
-                        timer = setTimeout(() => {
-                            timedOut = true;
-                            resolve('timedOut');
-                        }, limitMs);
+                        resolveTimeout = resolve;
+                        timer = setTimeout(onTimeout, limitMs);
+                    });
+                    // Extend the time limit by any time that a launch of the act loses to failed attempts and retry waits, within the maximum (#253).
+                    (0, launch_1.setRetryTimeListener)(ms => {
+                        if (!timedOut && extendLimit(ms)) {
+                            clearTimeout(timer);
+                            timer = setTimeout(onTimeout, Math.max(0, actStart + limitMs + extensionMs - Date.now()));
+                        }
                     });
                     try {
                         await Promise.race([
@@ -660,9 +703,10 @@ const doActs = async (report, opts = {}) => {
                     catch (error) {
                         (0, error_1.addError)(true, abortAssertively, tempReport, actIndex, `Tool failed (${error.message.slice(0, 200)})`);
                     }
+                    (0, launch_1.setRetryTimeListener)(null);
                     clearTimeout(timer);
                     if (timedOut) {
-                        (0, error_1.addError)(false, abortAssertively, tempReport, actIndex, `Timed out at ${Math.round(limitMs / 1000)} seconds`);
+                        (0, error_1.addError)(false, abortAssertively, tempReport, actIndex, timeoutDescription());
                     }
                     if (abortAssertively && tempReport.jobData.aborted) {
                         break;
