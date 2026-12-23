@@ -2,8 +2,9 @@ import type { Page } from 'playwright';
 import type { Report, StandardResult } from '../types';
 interface Ed11yNativeInstance {
     test: string;
+    type: 'error' | 'warning';
+    title: string;
     content: string;
-    dismissalKey: string;
     html: string;
     xPath: string | null | undefined;
 }
@@ -12,6 +13,7 @@ interface Ed11yNativeResult {
     errorCount?: number;
     warningCount?: number;
     results?: Ed11yNativeInstance[];
+    toolErrors?: string[];
     prevented?: boolean;
     error?: string;
 }

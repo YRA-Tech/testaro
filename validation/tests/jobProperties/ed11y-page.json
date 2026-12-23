@@ -1,0 +1,92 @@
+{
+  "rule": "ed11y-page",
+  "isolation": "page",
+  "timeLimit": 60,
+  "what": "the ed11y tool gives the same results when, under page isolation, it tests the same page twice",
+  "acts": [
+    {
+      "type": "launch",
+      "browserID": "chromium",
+      "target": {
+        "url": "file://validation/tests/targets/ed11y/index.html",
+        "what": "page with defects that Editoria11y reports"
+      }
+    },
+    {
+      "type": "test",
+      "which": "ed11y",
+      "what": "test 1 of 2",
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "nativeResult.toolErrors"
+        ],
+        [
+          "nativeResult.errorCount",
+          "=",
+          1
+        ],
+        [
+          "nativeResult.warningCount",
+          "=",
+          2
+        ],
+        [
+          "standardResult.totals.0",
+          "=",
+          2
+        ],
+        [
+          "standardResult.totals.2",
+          "=",
+          1
+        ],
+        [
+          "standardResult.instances.length",
+          "=",
+          3
+        ]
+      ]
+    },
+    {
+      "type": "test",
+      "which": "ed11y",
+      "what": "test 2 of 2",
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "nativeResult.toolErrors"
+        ],
+        [
+          "nativeResult.errorCount",
+          "=",
+          1
+        ],
+        [
+          "nativeResult.warningCount",
+          "=",
+          2
+        ],
+        [
+          "standardResult.totals.0",
+          "=",
+          2
+        ],
+        [
+          "standardResult.totals.2",
+          "=",
+          1
+        ],
+        [
+          "standardResult.instances.length",
+          "=",
+          3
+        ]
+      ]
+    }
+  ]
+}

@@ -29,7 +29,7 @@ const {getShardIDs, parseShard} = require('../shards');
 const ruleDir = `${__dirname}/../../testaro`;
 const validatorDir = `${__dirname}/../tests/jobProperties`;
 // Validators of features other than rules, run after the rule validators.
-const featureValidatorIDs = ['checkpoint', 'checkpoint-browser', 'checkpoint-page', 'userPath', 'ruleSelection', 'alfaStyleLosses', 'nextAct', 'aslintRunner', 'shadowRoots'];
+const featureValidatorIDs = ['checkpoint', 'checkpoint-browser', 'checkpoint-page', 'userPath', 'ruleSelection', 'alfaStyleLosses', 'nextAct', 'aslintRunner', 'shadowRoots', 'ed11y', 'ed11y-page'];
 // Maximum number of seconds allowed for the validation of one rule.
 const ruleTimeLimit = 180;
 /*

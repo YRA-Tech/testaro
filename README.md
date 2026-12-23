@@ -519,9 +519,11 @@ The `aslint` rule engine makes use of the [`aslint-testaro` fork](https://www.np
 
 ### Editoria11y
 
-The `ed11y` rule engine makes use of the `ed11y/editoria11y.min.js` file. It is the `dist/editoria11y.min.js` file of the [Editoria11y repository](https://github.com/itmaybejj/editoria11y) at the tag `2.4.6`, unmodified. To update it within version 2, copy that file from a later `2.x` tag.
+The `ed11y` rule engine makes use of the `ed11y/editoria11y.min.js` file. It is the `dist/js/ed11y.umd.min.js` file of the [Editoria11y repository](https://github.com/itmaybejj/editoria11y) at the tag `3.0.4`, unmodified. To update it within version 3, copy that file from a later `3.x` tag to `ed11y/editoria11y.min.js`.
 
-Version 2.4.6 is the last release of version 2. Editoria11y 3 shares its tests with Sa11y: it identifies them by other names (`MISSING_ALT` where version 2 has `altMissing`), has about three times as many according to its release notes, and is distributed as a script with separate language files and a style sheet. Moving to it requires changes to `tests/ed11y.ts` and a new classification of its rules by the consumers of Testaro reports.
+Editoria11y 3 shares its tests with Sa11y and identifies them by other names than version 2 did (`MISSING_ALT` where version 2 had `altMissing`). A job that names `ed11y` rules must use the names of version 3. The file `src/js/utils/legacyKeyMap.js` of the Editoria11y repository gives the new name of each old one. Editoria11y has more tests than it runs by default; Testaro runs those that are on by default.
+
+Testaro runs Editoria11y without its user interface (`alertMode: 'headless'`), without the style sheet it would otherwise request from a content-delivery network, and with inspection of open shadow roots. An Editoria11y error becomes a `failed` instance and an Editoria11y warning becomes a `cantTell` instance. Editoria11y runs its tests in groups. If a group throws an error, the error is reported in `nativeResult.toolErrors` and the results of the other groups stand. If Editoria11y fails outside those groups, the act is prevented.
 
 ### HTML CodeSniffer
 

@@ -335,7 +335,7 @@
     {
       "type": "test",
       "which": "ed11y",
-      "what": "window.getXPath",
+      "what": "window.getXPath; also reports the three links to missing places in the page",
       "expect": [
         [
           "data.prevented"
@@ -343,20 +343,30 @@
         [
           "standardResult.instances.length",
           "=",
-          1
+          4
         ],
         [
           "standardResult.instances.0.ruleID",
           "=",
-          "altMissing"
+          "QA_IN_PAGE_LINK"
         ],
         [
           "standardResult.instances.0.pathID",
           "=",
+          "/html/body/main[1]/p[1]/x-pill[1]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.3.ruleID",
+          "=",
+          "MISSING_ALT"
+        ],
+        [
+          "standardResult.instances.3.pathID",
+          "=",
           "/html/body/main[1]/x-card[1]/#shadow-root/div[1]/img[1]"
         ],
         [
-          "standardResult.instances.0.startTag",
+          "standardResult.instances.3.startTag",
           "=",
           "<img src=\"data:image/gif;base64,R0lGODlhAQABAAAAACw=\" width=\"60\" height=\"40\">"
         ]

@@ -1,0 +1,257 @@
+{
+  "rule": "ed11y",
+  "timeLimit": 60,
+  "what": "the ed11y tool gets results from Editoria11y 3 on a page that has no crypto.subtle (as on an http page), has an Ed11y global, a module loader, and a custom element of the same name as one of Editoria11y, and announces results of its own",
+  "acts": [
+    {
+      "type": "launch",
+      "browserID": "chromium",
+      "target": {
+        "url": "file://validation/tests/targets/ed11y/index.html",
+        "what": "page with defects that Editoria11y reports"
+      }
+    },
+    {
+      "type": "test",
+      "which": "ed11y",
+      "what": "all rules in chromium",
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "nativeResult.toolErrors"
+        ],
+        [
+          "nativeResult.errorCount",
+          "=",
+          1
+        ],
+        [
+          "nativeResult.warningCount",
+          "=",
+          2
+        ],
+        [
+          "standardResult.totals.0",
+          "=",
+          2
+        ],
+        [
+          "standardResult.totals.2",
+          "=",
+          1
+        ],
+        [
+          "standardResult.instances.length",
+          "=",
+          3
+        ],
+        [
+          "standardResult.instances.0.ruleID",
+          "=",
+          "LINK_FILE_EXT"
+        ],
+        [
+          "standardResult.instances.0.id",
+          "=",
+          "wordLink"
+        ],
+        [
+          "standardResult.instances.0.outcome",
+          "=",
+          "cantTell"
+        ],
+        [
+          "standardResult.instances.0.what",
+          "=",
+          "Link points to a file without warning"
+        ],
+        [
+          "standardResult.instances.1.ruleID",
+          "=",
+          "MISSING_ALT"
+        ],
+        [
+          "standardResult.instances.1.id",
+          "=",
+          "noAlt"
+        ],
+        [
+          "standardResult.instances.1.outcome",
+          "=",
+          "failed"
+        ],
+        [
+          "standardResult.instances.1.what",
+          "=",
+          "Invalid HTML: image has no alt attribute"
+        ],
+        [
+          "standardResult.instances.2.ruleID",
+          "=",
+          "QA_UNDERLINE"
+        ],
+        [
+          "standardResult.instances.2.id",
+          "=",
+          "underlined"
+        ],
+        [
+          "standardResult.instances.2.outcome",
+          "=",
+          "cantTell"
+        ],
+        [
+          "standardResult.instances.2.what",
+          "=",
+          "Only links should be underlined"
+        ]
+      ]
+    },
+    {
+      "type": "launch",
+      "browserID": "webkit",
+      "target": {
+        "url": "file://validation/tests/targets/ed11y/index.html",
+        "what": "page with defects that Editoria11y reports"
+      }
+    },
+    {
+      "type": "test",
+      "which": "ed11y",
+      "what": "all rules in webkit",
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "nativeResult.toolErrors"
+        ],
+        [
+          "nativeResult.errorCount",
+          "=",
+          1
+        ],
+        [
+          "nativeResult.warningCount",
+          "=",
+          2
+        ],
+        [
+          "standardResult.totals.0",
+          "=",
+          2
+        ],
+        [
+          "standardResult.totals.2",
+          "=",
+          1
+        ],
+        [
+          "standardResult.instances.length",
+          "=",
+          3
+        ],
+        [
+          "standardResult.instances.0.ruleID",
+          "=",
+          "LINK_FILE_EXT"
+        ],
+        [
+          "standardResult.instances.0.id",
+          "=",
+          "wordLink"
+        ],
+        [
+          "standardResult.instances.0.outcome",
+          "=",
+          "cantTell"
+        ],
+        [
+          "standardResult.instances.0.what",
+          "=",
+          "Link points to a file without warning"
+        ],
+        [
+          "standardResult.instances.1.ruleID",
+          "=",
+          "MISSING_ALT"
+        ],
+        [
+          "standardResult.instances.1.id",
+          "=",
+          "noAlt"
+        ],
+        [
+          "standardResult.instances.1.outcome",
+          "=",
+          "failed"
+        ],
+        [
+          "standardResult.instances.1.what",
+          "=",
+          "Invalid HTML: image has no alt attribute"
+        ],
+        [
+          "standardResult.instances.2.ruleID",
+          "=",
+          "QA_UNDERLINE"
+        ],
+        [
+          "standardResult.instances.2.id",
+          "=",
+          "underlined"
+        ],
+        [
+          "standardResult.instances.2.outcome",
+          "=",
+          "cantTell"
+        ],
+        [
+          "standardResult.instances.2.what",
+          "=",
+          "Only links should be underlined"
+        ]
+      ]
+    },
+    {
+      "type": "test",
+      "which": "ed11y",
+      "what": "one selected rule",
+      "rules": [
+        "MISSING_ALT"
+      ],
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "nativeResult.resultCount",
+          "=",
+          1
+        ],
+        [
+          "standardResult.totals.0",
+          "=",
+          0
+        ],
+        [
+          "standardResult.totals.2",
+          "=",
+          1
+        ],
+        [
+          "standardResult.instances.length",
+          "=",
+          1
+        ],
+        [
+          "standardResult.instances.0.ruleID",
+          "=",
+          "MISSING_ALT"
+        ]
+      ]
+    }
+  ]
+}
