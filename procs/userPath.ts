@@ -127,9 +127,10 @@ export const getUserPathActs = ({startUrl, actions, testActs = [], scanAtCheckpo
       acts.push({type: 'url', which: url, what: comment});
     }
     else if (type === 'wait') {
-      // A recorded pause becomes a wait for the page to be idle; the pause length is kept
-      // as a comment.
-      acts.push({type: 'state', which: 'idle', what: `pause ${timeout ?? 1000} ms`});
+      // A recorded pause becomes a pause and then a wait for the page to be idle.
+      const pause = Number(timeout ?? 1000);
+      need(pause >= 0, 'requires a timeout that is a number of milliseconds');
+      acts.push({type: 'state', which: 'idle', pause, what: `pause ${pause} ms`});
     }
     else if (type === 'checkpoint') {
       const name = getCheckpointName(label, ++checkpointCount, usedNames);

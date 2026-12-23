@@ -10,9 +10,11 @@
 */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.replayActs = exports.doInteractionAct = exports.debloat = exports.defaultInteraction = exports.interactionTypes = exports.moves = void 0;
+const checkpoint_1 = require("./checkpoint");
 const error_1 = require("./error");
 // Function to take a full-page screenshot.
 const shoot_1 = require("./shoot");
+const settle_1 = require("./settle");
 // CONSTANTS
 // CSS selectors for targets of moves.
 exports.moves = {
@@ -29,6 +31,8 @@ exports.moves = {
 exports.interactionTypes = [
     'url', 'wait', 'state', 'page', 'reveal', 'shoot', 'press', 'presses', ...Object.keys(exports.moves)
 ];
+// The longest pause of a state act, in milliseconds. (Every replay repeats the pause.)
+const maxPauseMs = 30000;
 // The default interaction options.
 exports.defaultInteraction = { modality: 'efficient' };
 // FUNCTIONS
@@ -141,6 +145,8 @@ const waitError = (page, act, error, what) => {
     act.result.error = `ERROR waiting for ${what}`;
     return false;
 };
+// Returns the milliseconds that a state act is to pause.
+const getPauseMs = (act) => Math.min(Math.max(act.pause || 0, 0), maxPauseMs);
 // Performs one act on a live page and returns the page (which a page act replaces).
 const doInteractionAct = async ({ page, report, act, actIndex, actCount = 0, interaction = exports.defaultInteraction }) => {
     const { goTo, wait } = getLaunch();
@@ -230,6 +236,9 @@ const doInteractionAct = async ({ page, report, act, actIndex, actCount = 0, int
     }
     // Otherwise, if the act is a wait for a state:
     else if (type === 'state') {
+        // Pause first, if the act says so: a page that has been idle counts as idle at once.
+        const pauseMs = getPauseMs(act);
+        await wait(pauseMs);
         // Wait for it.
         const stateIndex = ['loaded', 'idle'].indexOf(act.which);
         let reached = true;
@@ -246,6 +255,9 @@ const doInteractionAct = async ({ page, report, act, actIndex, actCount = 0, int
             success: reached,
             state: act.which
         };
+        if (act.pause !== undefined) {
+            act.result.pauseMs = pauseMs;
+        }
     }
     // Otherwise, if the act is a page switch:
     else if (type === 'page') {
@@ -765,10 +777,12 @@ const doInteractionAct = async ({ page, report, act, actIndex, actCount = 0, int
     return page;
 };
 exports.doInteractionAct = doInteractionAct;
-// Re-enacts the acts that reached a checkpoint, on a freshly navigated page, and returns the
-// page. Throws if an act fails, naming the act. The recorded acts are not modified: clones are
-// performed, against a copy of the report whose counters are discarded.
+// Re-enacts the acts that reached a checkpoint, on a freshly navigated page, waits for the page
+// to settle, and returns it. Throws if an act other than a wait fails, naming the act. The
+// recorded acts are not modified: clones are performed, against a copy of the report whose
+// counters are discarded.
 const replayActs = async (page, report, checkpoint) => {
+    const { wait } = getLaunch();
     const startTime = Date.now();
     const replayReport = {
         ...report,
@@ -779,6 +793,11 @@ const replayActs = async (page, report, checkpoint) => {
     const interaction = checkpoint.interaction || exports.defaultInteraction;
     for (const actIndex of checkpoint.replay) {
         const act = replayReport.acts[actIndex];
+        // If the act was a wait for a state that was not reached in time, only repeat its pause: another wait for the state would cost its whole time limit in each replay.
+        if (act.type === 'state' && act.result?.success === false) {
+            await wait(getPauseMs(act));
+            continue;
+        }
         // Deleted through an assertion, so that the checker does not take the result to stay deleted
         // after doInteractionAct adds one.
         delete act.result;
@@ -787,12 +806,14 @@ const replayActs = async (page, report, checkpoint) => {
             page, report: replayReport, act, actIndex, actCount: actIndex, interaction
         });
         const failed = act.result && (act.result.success === false || act.result.found === false);
-        if (failed || replayReport.jobData.aborted) {
+        // A wait that is not fulfilled does not by itself make the replay fail: the acts that follow it, and the fidelity of the replay, show whether the state was reached.
+        if (failed && !checkpoint_1.waitTypes.includes(act.type) || replayReport.jobData.aborted) {
             const reason = act.result?.error || act.result?.message || replayReport.jobData.abortMessage
                 || 'unknown';
             throw new Error(`checkpoint replay failed at act ${actIndex} (${act.type}: ${reason})`);
         }
     }
+    await (0, settle_1.settle)(page, checkpoint.settled === false ? settle_1.unsettledLimitMs : settle_1.settleLimitMs);
     return { page, elapsedMs: Date.now() - startTime, actCount: checkpoint.replay.length };
 };
 exports.replayActs = replayActs;

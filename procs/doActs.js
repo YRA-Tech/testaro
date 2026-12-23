@@ -85,6 +85,10 @@ const timeLimits = {
     testaro: 200 + Math.round(6 * waits / 1000),
     wave: 25
 };
+// Greatest numbers of visits that acts of tools make to their pages, if more than 1. Each contaminating or concurrent Testaro rule can require another visit, and each visit at a later checkpoint replays the acts of the checkpoint.
+const visitCounts = {
+    testaro: 15
+};
 // Abort aggressiveness.
 const abortAssertively = process.env.ABORT_ASSERTIVELY === 'true';
 // FUNCTIONS
@@ -262,8 +266,8 @@ const doActs = async (report, opts = {}) => {
     // The URL the page most recently navigated to (by a launch or url act) and that act's index.
     let lastNavURL = '';
     let lastLaunchActIndex = null;
-    // Indexes of interaction acts since the last navigation (a checkpoint's replay) and since the
-    // last checkpoint (what makes a checkpoint necessary).
+    // Indexes of interaction acts and waits since the last navigation (a checkpoint's replay), and
+    // of interaction acts since the last checkpoint (what makes a checkpoint necessary).
     let sinceNav = [];
     let dirtySince = [];
     // Adds a warning to the job data.
@@ -510,13 +514,14 @@ const doActs = async (report, opts = {}) => {
                     }
                 }
                 let timedOut = false;
-                const limitMs = (0, config_1.applyMultiplier)(1000 * (timeLimits[act.which] || 15));
+                // Get its time limit, extended by the time that replays may spend on waiting.
+                const limitMs = (0, config_1.applyMultiplier)(1000 * (timeLimits[act.which] || 15))
+                    + (visitCounts[act.which] ?? 1) * (0, checkpoint_1.getReplayWaitMs)(tempReport, act.checkpoint);
                 // If test acts run in child processes:
                 if (isolation === 'process') {
                     let tempReportJSON = JSON.stringify(tempReport);
                     // Save a copy of the temporary report, which the child process will read.
                     await fs.writeFile(reportPath, tempReportJSON);
-                    const limitMs = (0, config_1.applyMultiplier)(1000 * (timeLimits[act.which] || 15));
                     const actResult = await new Promise(resolve => {
                         let closed = false;
                         // Create a child process to perform the act. (fork converts the act index to a
@@ -731,6 +736,7 @@ const doActs = async (report, opts = {}) => {
             // Otherwise, if a current page exists:
             else if (page) {
                 // Perform the act on it (a page act replaces the page).
+                act.startTime = Date.now();
                 page = await (0, actDo_1.doInteractionAct)({ page, report: tempReport, act, actIndex, actCount, interaction });
                 // Record the act for checkpoints: a successful url act is a navigation; a move, key
                 // press, revelation, or tab switch is an interaction the next checkpoint must replay.
@@ -742,8 +748,16 @@ const doActs = async (report, opts = {}) => {
                         dirtySince.push(actIndex);
                     }
                 }
-                else if (['wait', 'state', 'shoot'].includes(type)) {
-                    // These observe or record; they change nothing that a replay must repeat.
+                else if (type === 'shoot') {
+                    // This records; it changes nothing that a replay must repeat.
+                }
+                // A wait changes nothing either, but the acts after it, and the checkpoint, may depend on
+                // the time it gave the page, so a replay repeats it. It does not if the wait was in vain,
+                // unless it also paused.
+                else if (checkpoint_1.waitTypes.includes(type)) {
+                    if (act.pause || act.result?.success !== false && act.result?.found !== false) {
+                        sinceNav.push(actIndex);
+                    }
                 }
                 else if (act.result && act.result.success !== false) {
                     sinceNav.push(actIndex);
