@@ -10,6 +10,7 @@
 */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.replayActs = exports.doInteractionAct = exports.debloat = exports.defaultInteraction = exports.interactionTypes = exports.moves = void 0;
+const enterText_1 = require("./enterText");
 const error_1 = require("./error");
 // Function to take a full-page screenshot.
 const shoot_1 = require("./shoot");
@@ -559,18 +560,29 @@ const doInteractionAct = async ({ page, report, act, actIndex, actCount = 0, int
                     }
                     // Otherwise:
                     else {
-                        // Enter the text, replacing any existing value if the act says so.
+                        // Enter the text, replacing any existing value if the act says so. (Text that is added to a value is typed key by key, each key into whatever has the focus when it is pressed.)
+                        let entryError = '';
                         if (act.clear) {
-                            await selection.fill(what);
+                            entryError = await (0, enterText_1.enterText)({ page, element: selection, text: what });
                         }
                         else {
                             await selection.type(what);
                         }
-                        report.jobData.presses += what.length;
-                        act.result.success = true;
-                        act.result.move = 'entered';
-                        // If the input is a search input:
-                        if (type === 'search') {
+                        // If it was not entered, fail the act, without revealing the text.
+                        if (entryError) {
+                            act.result.success = false;
+                            act.result.error = entryError;
+                            act.result.message = enterText_1.textEntryMessages[entryError];
+                            console.log(act.result.message);
+                        }
+                        // Otherwise, i.e. if it was entered:
+                        else {
+                            report.jobData.presses += what.length;
+                            act.result.success = true;
+                            act.result.move = 'entered';
+                        }
+                        // If it was entered in a search input:
+                        if (!entryError && type === 'search') {
                             // Press the Enter key and wait for a network to be idle.
                             await doAndWait(false);
                         }

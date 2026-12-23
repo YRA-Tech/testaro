@@ -47,6 +47,7 @@ export default defineConfig([
     'procs/flow.js',
     'procs/checkpoint.js',
     'procs/actDo.js',
+    'procs/enterText.js',
     'procs/testAct.js',
     'procs/doTestAct.js',
     'procs/job.js',
