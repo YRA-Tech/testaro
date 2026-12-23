@@ -1,7 +1,7 @@
 {
   "rule": "shadowRoots",
   "timeLimit": 150,
-  "what": "each tool cites an element in an open shadow root by a path of its own, through its shadow hosts, with a catalog entry that has the element's start tag and box (#267). The page has two custom elements with a low-contrast link in an open shadow root, a third whose shadow root holds an image with no text alternative, another such custom element (a shadow root in a shadow root) and a slot, a low-contrast link in the page that the slot shows, and a custom element with a closed shadow root, whose link no tool can reach. Before, axe, ibm and qualWeb cited the html element for the elements in shadow roots, and alfa and ed11y cited a path that started at the shadow root, so that different elements had one path. The path of the slotted link, which is not in a shadow root, is the same as before.",
+  "what": "each tool cites an element in an open shadow root by a path of its own, through its shadow hosts, with a catalog entry that has the element's start tag and box (#267). The page has two custom elements with a low-contrast link in an open shadow root, a third whose shadow root holds an image with no text alternative, another such custom element (a shadow root in a shadow root) and a slot, a low-contrast link in the page that the slot shows, and a custom element with a closed shadow root, whose link no tool can reach. Before, axe, ibm and qualWeb cited the html element for the elements in shadow roots, and alfa and ed11y cited a path that started at the shadow root, so that different elements had one path, and pour and surea11y cited no element at all for them, because their selectors for such an element are chains that document.querySelector cannot follow (#277). The path of the slotted link, which is not in a shadow root, is the same as before.",
   "acts": [
     {
       "type": "launch",
@@ -369,6 +369,184 @@
           "standardResult.instances.3.startTag",
           "=",
           "<img src=\"data:image/gif;base64,R0lGODlhAQABAAAAACw=\" width=\"60\" height=\"40\">"
+        ]
+      ]
+    },
+    {
+      "type": "test",
+      "which": "pour",
+      "what": "the chain of selectors, joined by ' >>> ', that Pour reports (#277)",
+      "rules": [
+        "color-contrast",
+        "image-alt"
+      ],
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "standardResult.instances.length",
+          "=",
+          5
+        ],
+        [
+          "standardResult.instances.0.ruleID",
+          "=",
+          "image-alt"
+        ],
+        [
+          "standardResult.instances.0.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/#shadow-root/div[1]/img[1]"
+        ],
+        [
+          "standardResult.instances.1.ruleID",
+          "=",
+          "color-contrast"
+        ],
+        [
+          "standardResult.instances.1.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/a[1]"
+        ],
+        [
+          "standardResult.instances.2.ruleID",
+          "=",
+          "color-contrast"
+        ],
+        [
+          "standardResult.instances.2.pathID",
+          "=",
+          "/html/body/main[1]/p[1]/x-pill[1]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.3.ruleID",
+          "=",
+          "color-contrast"
+        ],
+        [
+          "standardResult.instances.3.pathID",
+          "=",
+          "/html/body/main[1]/p[1]/x-pill[2]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.4.ruleID",
+          "=",
+          "color-contrast"
+        ],
+        [
+          "standardResult.instances.4.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/#shadow-root/div[1]/x-pill[1]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.0.startTag",
+          "=",
+          "<img src=\"data:image/gif;base64,R0lGODlhAQABAAAAACw=\" width=\"60\" height=\"40\">"
+        ],
+        [
+          "standardResult.instances.2.startTag",
+          "=",
+          "<a href=\"#pill\">"
+        ],
+        [
+          "standardResult.instances.2.boxID",
+          "!",
+          ""
+        ],
+        [
+          "standardResult.instances.4.text",
+          "=",
+          "Pill link"
+        ]
+      ]
+    },
+    {
+      "type": "test",
+      "which": "surea11y",
+      "what": "the selector in the shadow root and the shadow host selectors that SureA11y reports (#277)",
+      "rules": [
+        "contrast-minimum",
+        "img-alt-present"
+      ],
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "standardResult.instances.length",
+          "=",
+          5
+        ],
+        [
+          "standardResult.instances.0.ruleID",
+          "=",
+          "contrast-minimum"
+        ],
+        [
+          "standardResult.instances.0.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/a[1]"
+        ],
+        [
+          "standardResult.instances.1.ruleID",
+          "=",
+          "contrast-minimum"
+        ],
+        [
+          "standardResult.instances.1.pathID",
+          "=",
+          "/html/body/main[1]/p[1]/x-pill[1]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.2.ruleID",
+          "=",
+          "contrast-minimum"
+        ],
+        [
+          "standardResult.instances.2.pathID",
+          "=",
+          "/html/body/main[1]/p[1]/x-pill[2]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.3.ruleID",
+          "=",
+          "contrast-minimum"
+        ],
+        [
+          "standardResult.instances.3.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/#shadow-root/div[1]/x-pill[1]/#shadow-root/a[1]"
+        ],
+        [
+          "standardResult.instances.4.ruleID",
+          "=",
+          "img-alt-present"
+        ],
+        [
+          "standardResult.instances.4.pathID",
+          "=",
+          "/html/body/main[1]/x-card[1]/#shadow-root/div[1]/img[1]"
+        ],
+        [
+          "standardResult.instances.4.startTag",
+          "=",
+          "<img src=\"data:image/gif;base64,R0lGODlhAQABAAAAACw=\" width=\"60\" height=\"40\">"
+        ],
+        [
+          "standardResult.instances.1.startTag",
+          "=",
+          "<a href=\"#pill\">"
+        ],
+        [
+          "standardResult.instances.1.boxID",
+          "!",
+          ""
+        ],
+        [
+          "standardResult.instances.3.text",
+          "=",
+          "Pill link"
         ]
       ]
     }

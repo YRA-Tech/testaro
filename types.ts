@@ -600,6 +600,7 @@ declare global {
     // Injected by procs/launch.js for use inside page.evaluate callbacks.
     getXPath: (element: Element) => string | null | undefined;
     getComposedElements: () => Element[];
+    getElementBySelectors: (selectors: string[]) => Element | null;
     getAccessibleName: (element: Element) => string;
     computeAccessibleName: (element: Element) => string;
     // A standard proto-instance of a violation of a rule, with the XPath of its element if any.

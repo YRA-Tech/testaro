@@ -72,6 +72,7 @@ The catalog maps XPaths to element metadata. Each tool uses a different approach
 
 - `alfa`, `aslint`: report their own XPaths; Testaro normalizes them.
 - `ed11y`, `wave`: Testaro injects `window.getXPath` and calls it per element.
+- `pour`, `surea11y`: each reports a CSS selector; Testaro finds the element and calls `window.getXPath` on it. For an element in an open shadow root the selector is a chain (one for each shadow host, one for the element), which `window.getElementBySelectors` follows.
 - `axe`, `htmlcs`, `ibm`, `nuVal`, `nuVnu`, `qualWeb`: Testaro stamps `data-xpath` attributes on all elements before the tool runs.
 - `testaro`: each rule reports XPaths directly.
 

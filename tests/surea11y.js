@@ -186,7 +186,10 @@ const reporter = async (page, report, actIndex) => {
                     const cssPath = occurrence.selector || '';
                     let xPath = '';
                     try {
-                        const element = cssPath && document.querySelector(cssPath);
+                        // The selector of an element in an open shadow root is relative to that shadow root, and shadowHostSelectors leads to it (#277).
+                        const element = cssPath && typeof window.getElementBySelectors === 'function'
+                            ? window.getElementBySelectors((occurrence.shadowHostSelectors || []).concat(cssPath))
+                            : null;
                         if (element && typeof window.getXPath === 'function') {
                             xPath = window.getXPath(element) ?? '';
                         }
