@@ -148,9 +148,9 @@ Long comments are not broken into multiple lines per paragraph.
 | `dirWatch.ts` | Watches a directory for jobs and saves their reports |
 | `netWatch.ts` | Polls a server for jobs and submits their reports |
 | `procs/actDo.ts` | Performs the acts that operate on a live page; replays a checkpoint's acts |
-| `procs/settle.ts` | Waits until a page stops changing, before a checkpoint and after a replay |
 | `procs/catalog.ts` | Builds the element catalog from the DOM (checkpoint 0, and any live page for later checkpoints) |
 | `procs/checkpoint.ts` | Snapshots a live page as a checkpoint |
+| `procs/settle.ts` | Waits until a page stops changing, before a checkpoint and after a replay |
 | `procs/config.ts` | Shared configuration values |
 | `procs/doActs.ts` | Iterates acts; forks child for each tool; assigns test acts to checkpoints |
 | `procs/doTestAct.ts` | Child-process entry point for tool invocations |

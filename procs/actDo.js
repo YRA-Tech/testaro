@@ -10,11 +10,11 @@
 */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.replayActs = exports.doInteractionAct = exports.debloat = exports.defaultInteraction = exports.interactionTypes = exports.moves = void 0;
-const checkpoint_1 = require("./checkpoint");
 const error_1 = require("./error");
 // Function to take a full-page screenshot.
 const shoot_1 = require("./shoot");
 const settle_1 = require("./settle");
+const checkpoint_1 = require("./checkpoint");
 // CONSTANTS
 // CSS selectors for targets of moves.
 exports.moves = {

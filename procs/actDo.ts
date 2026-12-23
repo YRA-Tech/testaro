@@ -11,12 +11,12 @@
 // IMPORTS
 
 import type {ElementHandle, Page} from 'playwright';
-import {waitTypes} from './checkpoint';
 import {addError} from './error';
 // Function to take a full-page screenshot.
 import {shoot} from './shoot';
 import type {ShootOptions} from './shoot';
 import {settle, settleLimitMs, unsettledLimitMs} from './settle';
+import {waitTypes} from './checkpoint';
 import type {Act, Checkpoint, Interaction, Report} from '../types';
 
 /*
