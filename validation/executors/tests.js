@@ -28,8 +28,8 @@ const {getShardIDs, parseShard} = require('../shards');
 
 const ruleDir = `${__dirname}/../../testaro`;
 const validatorDir = `${__dirname}/../tests/jobProperties`;
-// Validators of features other than rules, run after the rule validators.
-const featureValidatorIDs = ['checkpoint', 'checkpoint-browser', 'checkpoint-page', 'userPath', 'ruleSelection', 'alfaStyleLosses', 'nextAct', 'aslintRunner', 'shadowRoots', 'ed11y', 'ed11y-page'];
+// Validators of features other than rules, run after the rule validators. A validator that is neither here nor named after a rule makes the validation fail, because it would otherwise never be run.
+const featureValidatorIDs = ['checkpoint', 'checkpoint-browser', 'checkpoint-page', 'userPath', 'ruleSelection', 'alfaStyleLosses', 'nextAct', 'aslintRunner', 'shadowRoots', 'pauses', 'textEntry', 'ed11y', 'ed11y-page'];
 // Maximum number of seconds allowed for the validation of one rule.
 const ruleTimeLimit = 180;
 /*
@@ -155,8 +155,10 @@ Promise.all([fs.readdir(ruleDir), fs.readdir(validatorDir)])
     console.log(`Warning - rules without validators: ${unvalidatedIDs.join(', ')}`);
   }
   if (orphanIDs.length) {
-    console.log(`Warning - validators without rules: ${orphanIDs.join(', ')}`);
+    console.log(
+      `######## Failure: Validators not run, because they are neither named after a rule nor in featureValidatorIDs (validation/executors/tests.js): ${orphanIDs.join(', ')}`
+    );
   }
   // Make the validation failable by CI and other callers.
-  process.exitCode = failedIDs.length ? 1 : 0;
+  process.exitCode = failedIDs.length || orphanIDs.length ? 1 : 0;
 });

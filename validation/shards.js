@@ -19,6 +19,7 @@
 */
 const longCosts = {
   motion: 70,
+  pauses: 25,
   textEntry: 15
 };
 // Approximate seconds that any other validator takes.
