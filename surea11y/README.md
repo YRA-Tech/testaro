@@ -20,7 +20,7 @@ contextSelector, engineOptions, runOnly)`; `tests/surea11y.js` reports the act a
 if the file is missing or the global is absent. English-only by design (locale side files
 exist upstream; not vendored).
 
-## Result shape (verified against 1.20.0, schemaVersion 1.0.0)
+## Result shape (verified against 1.20.1, schemaVersion 1.0.0)
 
 `runa11yCoreInPage()` returns `{engine: {tag: 'a11ycore', version, schemaVersion, locale,
 wcagVersion, environment}, checksResults, rulesResults, ...}`. Each `checksResults` entry:
@@ -40,10 +40,18 @@ on a major schema change is NOT automatic; re-verify at each vendor bump).
 
 ## Pinned version
 
-- **Vendored:** 2026-12-21
-- **Upstream:** `@surea11y/core` 1.20.0 of 2026-12-12 (npm tarball, published bundle used
-  verbatim). 1.20.1 of 2026-12-19 was less than three days old on the day of vendoring.
-- **Bundle:** 2,281 KB standalone browser IIFE, global `a11ycore`
+- **Vendored:** 2026-12-23
+- **Upstream:** `@surea11y/core` 1.20.1 of 2026-12-19 (npm tarball, published bundle used
+  verbatim)
+- **Bundle:** 2,287 KB standalone browser IIFE, global `a11ycore`
+- **Compared with 1.20.0:** the same 154 rules, and the same results on the 105 pages of
+  `validation/tests/targets`, in Chromium (248 failing or undecided occurrences of automatic
+  rules with each). The changes of 1.20.1 concern jsdom, a window that computes no style, the
+  reported time budget of an asynchronous run, and the HTML report of the engine; Testaro uses
+  none of these.
+
+### Changes from 1.7.0 to 1.20.0 (2026-12-21)
+
 - **Smoke-tested:** the `surea11y` tool on the 102 pages of `validation/tests/targets`, in
   Chromium, against the 1.7.0 bundle. No act was prevented with either. Instances go from 1,002
   to 232, and the rule IDs that give instances from 32 to 34. `contrast-computable` questions
@@ -79,5 +87,6 @@ on a major schema change is NOT automatic; re-verify at each vendor bump).
 
 ### History
 
+- 2026-12-21: `@surea11y/core` 1.20.0, 2,281 KB.
 - 2026-09-01: `@surea11y/core` 1.7.0, 749 KB. Stage-1 results in the yra-monitor
   `docs/plans/engine-candidacy-pipeline.md` candidate register.

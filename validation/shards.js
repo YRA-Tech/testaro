@@ -18,7 +18,9 @@
   Approximate seconds that a validator takes, for the validators that take much longer than the others. The values only balance the shards: a wrong or missing value makes one shard slower than it could be, and cannot remove a validator from the shards.
 */
 const longCosts = {
-  motion: 70
+  motion: 70,
+  pauses: 25,
+  textEntry: 15
 };
 // Approximate seconds that any other validator takes.
 const usualCost = 5;

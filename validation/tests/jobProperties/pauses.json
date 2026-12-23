@@ -1,0 +1,254 @@
+{
+  "rule": "pauses",
+  "timeLimit": 120,
+  "what": "pauses and changing pages, at checkpoints and in the replays of their acts",
+  "expectReport": [
+    [
+      "checkpoints.1.kind",
+      "=",
+      "navigation"
+    ],
+    [
+      "checkpoints.1.replay",
+      "e",
+      [
+        2
+      ]
+    ],
+    [
+      "checkpoints.1.settled",
+      "=",
+      true
+    ],
+    [
+      "checkpoints.2.kind",
+      "=",
+      "interaction"
+    ],
+    [
+      "checkpoints.2.replay",
+      "e",
+      [
+        2,
+        5
+      ]
+    ],
+    [
+      "checkpoints.2.settled",
+      "=",
+      true
+    ],
+    [
+      "checkpoints.2.settleMs",
+      "<",
+      3000
+    ],
+    [
+      "checkpoints.3.kind",
+      "=",
+      "interaction"
+    ],
+    [
+      "checkpoints.3.replay",
+      "e",
+      [
+        2,
+        5,
+        8,
+        9
+      ]
+    ],
+    [
+      "checkpoints.3.settled",
+      "=",
+      true
+    ],
+    [
+      "acts.2.result.pauseMs",
+      "=",
+      1500
+    ],
+    [
+      "acts.9.result.pauseMs",
+      "=",
+      2000
+    ]
+  ],
+  "acts": [
+    {
+      "type": "launch",
+      "target": {
+        "url": "file://validation/tests/targets/checkpoint/index.html",
+        "what": "page from which the late page is visited"
+      }
+    },
+    {
+      "type": "url",
+      "which": "file://validation/tests/targets/pauses/index.html",
+      "what": "visit the page that changes late"
+    },
+    {
+      "type": "state",
+      "which": "idle",
+      "pause": 1500,
+      "what": "pause for the content that appears after loading"
+    },
+    {
+      "type": "checkpoint",
+      "which": "visited",
+      "what": "reached by navigation and a pause"
+    },
+    {
+      "type": "test",
+      "which": "testaro",
+      "withItems": true,
+      "rules": [
+        "altScheme"
+      ],
+      "what": "after a navigation and a pause",
+      "expect": [
+        [
+          "checkpoint",
+          "=",
+          1
+        ],
+        [
+          "standardResult.instances.length",
+          "=",
+          1
+        ],
+        [
+          "standardResult.instances.0.id",
+          "=",
+          "late"
+        ],
+        [
+          "data.replay.acts",
+          "=",
+          1
+        ],
+        [
+          "data.replay.fidelity",
+          "=",
+          "exact"
+        ]
+      ],
+      "stopOnFail": false
+    },
+    {
+      "type": "button",
+      "which": "Open",
+      "what": "open the panel"
+    },
+    {
+      "type": "checkpoint",
+      "which": "opened",
+      "what": "without a pause, while the page is changing"
+    },
+    {
+      "type": "test",
+      "which": "testaro",
+      "withItems": true,
+      "rules": [
+        "altScheme"
+      ],
+      "what": "after the panel has opened",
+      "expect": [
+        [
+          "checkpoint",
+          "=",
+          2
+        ],
+        [
+          "standardResult.instances.length",
+          "=",
+          2
+        ],
+        [
+          "standardResult.instances.0.id",
+          "=",
+          "opened"
+        ],
+        [
+          "standardResult.instances.1.id",
+          "=",
+          "late"
+        ],
+        [
+          "data.replay.acts",
+          "=",
+          2
+        ],
+        [
+          "data.replay.fidelity",
+          "=",
+          "exact"
+        ]
+      ],
+      "stopOnFail": false
+    },
+    {
+      "type": "button",
+      "which": "Load",
+      "what": "load content"
+    },
+    {
+      "type": "state",
+      "which": "idle",
+      "pause": 2000,
+      "what": "pause for the content"
+    },
+    {
+      "type": "checkpoint",
+      "which": "loaded",
+      "what": "after an interaction and a pause"
+    },
+    {
+      "type": "test",
+      "which": "testaro",
+      "withItems": true,
+      "rules": [
+        "altScheme"
+      ],
+      "what": "after the content has loaded",
+      "expect": [
+        [
+          "checkpoint",
+          "=",
+          3
+        ],
+        [
+          "standardResult.instances.length",
+          "=",
+          3
+        ],
+        [
+          "standardResult.instances.0.id",
+          "=",
+          "opened"
+        ],
+        [
+          "standardResult.instances.1.id",
+          "=",
+          "late"
+        ],
+        [
+          "standardResult.instances.2.id",
+          "=",
+          "loaded"
+        ],
+        [
+          "data.replay.acts",
+          "=",
+          4
+        ],
+        [
+          "data.replay.fidelity",
+          "=",
+          "exact"
+        ]
+      ],
+      "stopOnFail": false
+    }
+  ]
+}

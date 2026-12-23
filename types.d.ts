@@ -70,6 +70,8 @@ export interface Checkpoint {
     ariaSnapshot: string;
     domDigest?: string;
     elapsedMs: number;
+    settled?: boolean;
+    settleMs?: number;
     testActs: number[];
     structure?: StructureDiff;
 }
@@ -159,6 +161,7 @@ export interface ShootAct extends Commented {
 export interface StateAct extends Commented {
     type: 'state';
     which: 'loaded' | 'idle';
+    pause?: number;
 }
 export interface TextAct extends MoveTarget {
     type: 'text';

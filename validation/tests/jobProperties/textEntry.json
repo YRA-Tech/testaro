@@ -1,0 +1,247 @@
+{
+  "rule": "textEntry",
+  "timeLimit": 120,
+  "what": "text acts with clear, on fields from which the page takes the focus, in Chromium and WebKit (a job cannot open a file URL in Firefox)",
+  "expectReport": [
+    [
+      "acts.1.result.success",
+      "=",
+      true
+    ],
+    [
+      "acts.2.result.success",
+      "=",
+      true
+    ],
+    [
+      "acts.3.result.success",
+      "=",
+      false
+    ],
+    [
+      "acts.3.result.error",
+      "=",
+      "focusLost"
+    ],
+    [
+      "acts.4.result.success",
+      "=",
+      true
+    ],
+    [
+      "acts.5.result.success",
+      "=",
+      true
+    ],
+    [
+      "acts.6.result.success",
+      "=",
+      true
+    ],
+    [
+      "acts.7.result.success",
+      "=",
+      true
+    ],
+    [
+      "acts.8.result.success",
+      "=",
+      true
+    ],
+    [
+      "acts.9.result.success",
+      "=",
+      false
+    ],
+    [
+      "acts.9.result.error",
+      "=",
+      "notEditable"
+    ],
+    [
+      "acts.10.result.title",
+      "=",
+      "search=; name=Ada; city=Oslo; code=; password=open; capitals=ABC; email=a@b.example; date=2026-12-23; note=Hello; beforeinputs=1"
+    ],
+    [
+      "acts.12.result.success",
+      "=",
+      true
+    ],
+    [
+      "acts.13.result.success",
+      "=",
+      true
+    ],
+    [
+      "acts.14.result.success",
+      "=",
+      false
+    ],
+    [
+      "acts.14.result.error",
+      "=",
+      "focusLost"
+    ],
+    [
+      "acts.15.result.success",
+      "=",
+      true
+    ],
+    [
+      "acts.16.result.success",
+      "=",
+      true
+    ],
+    [
+      "acts.17.result.success",
+      "=",
+      true
+    ],
+    [
+      "acts.18.result.success",
+      "=",
+      true
+    ],
+    [
+      "acts.19.result.success",
+      "=",
+      true
+    ],
+    [
+      "acts.20.result.title",
+      "=",
+      "search=; name=Ada; city=Oslo; code=; password=open; capitals=ABC; email=a@b.example; date=2026-12-23; note=Hello; beforeinputs=1"
+    ]
+  ],
+  "acts": [
+    {
+      "type": "launch",
+      "browserID": "chromium",
+      "target": {
+        "url": "file://validation/tests/targets/textEntry/index.html",
+        "what": "form whose fields lose the focus"
+      }
+    },
+    {
+      "type": "text",
+      "selector": "#name",
+      "what": "Ada",
+      "clear": true
+    },
+    {
+      "type": "text",
+      "selector": "#city",
+      "what": "Oslo",
+      "clear": true
+    },
+    {
+      "type": "text",
+      "selector": "#code",
+      "what": "1234",
+      "clear": true
+    },
+    {
+      "type": "text",
+      "selector": "#password",
+      "what": "open",
+      "clear": true
+    },
+    {
+      "type": "text",
+      "selector": "#capitals",
+      "what": "abc",
+      "clear": true
+    },
+    {
+      "type": "text",
+      "selector": "#emailLabel",
+      "what": "a@b.example",
+      "clear": true
+    },
+    {
+      "type": "text",
+      "selector": "#date",
+      "what": "2026-12-23",
+      "clear": true
+    },
+    {
+      "type": "text",
+      "selector": "#note",
+      "what": "Hello",
+      "clear": true
+    },
+    {
+      "type": "text",
+      "selector": "#locked",
+      "what": "never",
+      "clear": true
+    },
+    {
+      "type": "checkpoint",
+      "which": "chromium form",
+      "what": "the form as filled in chromium"
+    },
+    {
+      "type": "launch",
+      "browserID": "webkit",
+      "target": {
+        "url": "file://validation/tests/targets/textEntry/index.html",
+        "what": "form whose fields lose the focus"
+      }
+    },
+    {
+      "type": "text",
+      "selector": "#name",
+      "what": "Ada",
+      "clear": true
+    },
+    {
+      "type": "text",
+      "selector": "#city",
+      "what": "Oslo",
+      "clear": true
+    },
+    {
+      "type": "text",
+      "selector": "#code",
+      "what": "1234",
+      "clear": true
+    },
+    {
+      "type": "text",
+      "selector": "#password",
+      "what": "open",
+      "clear": true
+    },
+    {
+      "type": "text",
+      "selector": "#capitals",
+      "what": "abc",
+      "clear": true
+    },
+    {
+      "type": "text",
+      "selector": "#emailLabel",
+      "what": "a@b.example",
+      "clear": true
+    },
+    {
+      "type": "text",
+      "selector": "#date",
+      "what": "2026-12-23",
+      "clear": true
+    },
+    {
+      "type": "text",
+      "selector": "#note",
+      "what": "Hello",
+      "clear": true
+    },
+    {
+      "type": "checkpoint",
+      "which": "webkit form",
+      "what": "the form as filled in webkit"
+    }
+  ]
+}

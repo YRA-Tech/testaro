@@ -8,13 +8,29 @@
   SPDX-License-Identifier: MIT
 */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.makeCheckpoint = exports.getDomDigest = void 0;
+exports.makeCheckpoint = exports.getDomDigest = exports.getReplayWaitMs = exports.waitTypes = void 0;
 // IMPORTS
 const crypto_1 = require("crypto");
 const catalog_1 = require("./catalog");
 const scope_1 = require("./scope");
+const settle_1 = require("./settle");
 const shoot_1 = require("./shoot");
+// CONSTANTS
+// Types of acts that only wait. A replay repeats them, but they do not make a checkpoint an interaction checkpoint.
+exports.waitTypes = ['state', 'wait'];
 // FUNCTIONS
+// Returns the milliseconds that a replay of a checkpoint's acts may spend on waiting: what its waits took when the checkpoint was created, and the time allowed for the page to settle. The time limits of the test acts at the checkpoint do not cover this, so they are extended by it.
+const getReplayWaitMs = (report, checkpointIndex) => {
+    const checkpoint = report.checkpoints?.[checkpointIndex];
+    if (!checkpoint?.replay.length) {
+        return 0;
+    }
+    return checkpoint.replay
+        .map(actIndex => report.acts[actIndex])
+        .filter(act => exports.waitTypes.includes(act.type))
+        .reduce((total, act) => total + ((act.endTime ?? 0) - (act.startTime ?? 0)), settle_1.settleLimitMs);
+};
+exports.getReplayWaitMs = getReplayWaitMs;
 // Returns a digest of the page's DOM, ignoring the attributes Testaro adds and whitespace, so
 // that a replayed page can be compared with the snapshot it re-enacts.
 const getDomDigest = async (page) => {
@@ -42,6 +58,11 @@ exports.getDomDigest = getDomDigest;
 */
 const makeCheckpoint = async ({ page, report, name, actIndex, implicit, launchActIndex, launchURL, replay, interaction }) => {
     const startTime = Date.now();
+    // Wait for the page to stop changing, so that the checkpoint is the state that the acts led to.
+    const { settled, elapsedMs: settleMs } = await (0, settle_1.settle)(page);
+    if (!settled) {
+        console.log(`Page still changing after ${settleMs} ms, so checkpoint ${name} is its state then`);
+    }
     const index = report.checkpoints.length;
     const imageIndexes = [];
     // If page images are required:
@@ -85,7 +106,9 @@ const makeCheckpoint = async ({ page, report, name, actIndex, implicit, launchAc
         launchURL,
         replay,
         interaction,
-        kind: replay.length ? 'interaction' : 'navigation',
+        kind: replay.some(actIndex => !exports.waitTypes.includes(report.acts[actIndex].type))
+            ? 'interaction'
+            : 'navigation',
         url: page.url(),
         title: await page.title().catch(() => ''),
         imageIndexes,
@@ -94,6 +117,8 @@ const makeCheckpoint = async ({ page, report, name, actIndex, implicit, launchAc
         ariaSnapshot: await (0, catalog_1.getAriaSnapshot)(page),
         domDigest: await (0, exports.getDomDigest)(page),
         elapsedMs: Date.now() - startTime,
+        settled,
+        settleMs,
         testActs: []
     };
     report.checkpoints.push(checkpoint);
