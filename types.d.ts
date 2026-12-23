@@ -495,6 +495,7 @@ declare global {
     interface Window {
         getXPath: (element: Element) => string | null | undefined;
         getComposedElements: () => Element[];
+        getElementBySelectors: (selectors: string[]) => Element | null;
         getAccessibleName: (element: Element) => string;
         computeAccessibleName: (element: Element) => string;
         getProtoInstance: (element: Element | null | undefined, ruleID: string, what: string, count?: number, ordinalSeverity?: number, summaryTagName?: string, outcome?: Outcome) => {
