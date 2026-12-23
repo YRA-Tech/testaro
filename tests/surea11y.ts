@@ -55,6 +55,8 @@ interface SureUncertainty {
 // One occurrence of a check result (verified against @surea11y/core 1.20.0).
 interface SureOccurrence {
   selector?: string;
+  // Present when the element is in an open shadow root: a selector for each shadow host, the outermost first. The first is resolved in the document, each later one in the shadow root of the host before it, and `selector` in the shadow root of the last.
+  shadowHostSelectors?: string[];
   html?: string;
   summary?: string;
   // Since 1.18.0 a failing or undecided check may also list an occurrence that passes.
@@ -236,7 +238,10 @@ export const reporter = async (page: Page, report: Report, actIndex: number) => 
             const cssPath = occurrence.selector || '';
             let xPath = '';
             try {
-              const element = cssPath && document.querySelector(cssPath);
+              // The selector of an element in an open shadow root is relative to that shadow root, and shadowHostSelectors leads to it (#277).
+              const element = cssPath && typeof window.getElementBySelectors === 'function'
+                ? window.getElementBySelectors((occurrence.shadowHostSelectors || []).concat(cssPath))
+                : null;
               if (element && typeof window.getXPath === 'function') {
                 xPath = window.getXPath(element) ?? '';
               }

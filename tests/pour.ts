@@ -173,7 +173,10 @@ export const reporter = async (page: Page, report: Report, actIndex: number) => 
             const cssPath = Array.isArray(node.target) ? node.target[0] : '';
             let xPath = '';
             try {
-              const element = cssPath && document.querySelector(cssPath);
+              // The target of an element in an open shadow root is a chain of selectors joined by ' >>> ': one for each shadow host, then one for the element (#277).
+              const element = cssPath && typeof window.getElementBySelectors === 'function'
+                ? window.getElementBySelectors(cssPath.split(' >>> '))
+                : null;
               if (element && typeof window.getXPath === 'function') {
                 xPath = window.getXPath(element) ?? '';
               }
