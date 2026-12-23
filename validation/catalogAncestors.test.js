@@ -143,3 +143,20 @@ test('pruneCheckpoint without catalogAncestors keeps only the cited entries of i
   assert.equal(prunedCount, 2);
   assert.deepEqual(Object.keys(report.catalog), ['2', '3']);
 });
+
+test('with catalogAncestors, an entry in a shadow root keeps its shadow host and the ancestors of both (#267)', () => {
+  const catalog = {
+    0: entry('/html'),
+    1: entry('/html/body'),
+    2: entry('/html/body/main[1]'),
+    3: entry('/html/body/main[1]/x-card[1]'),
+    4: entry('/html/body/main[1]/x-card[1]/#shadow-root/div[1]'),
+    5: entry('/html/body/main[1]/x-card[1]/#shadow-root/div[1]/a[1]'),
+    6: entry('/html/body/main[1]/x-card[1]/#shadow-root/div[2]'),
+    7: entry('/html/body/main[1]/x-card[2]')
+  };
+  const report = reportOf(catalog, {0: ['5']}, {catalogAncestors: true});
+  pruneCatalog(report);
+  // The step for the shadow root is not an element and has no entry; the steps above it are kept.
+  assert.deepEqual(Object.keys(report.catalog), ['0', '1', '2', '3', '4', '5']);
+});

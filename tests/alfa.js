@@ -21,6 +21,7 @@ const config_1 = require("../procs/config");
 */
 let alfaRules = require('@siteimprove/alfa-rules').default;
 const { Audit } = require('@siteimprove/alfa-act');
+const { Node: AlfaNode } = require('@siteimprove/alfa-dom');
 const { Playwright } = require('@siteimprove/alfa-playwright');
 /*
   alfa
@@ -28,6 +29,8 @@ const { Playwright } = require('@siteimprove/alfa-playwright');
   Compiled to alfa.js by tsc (issue #73); edit this file, not the emitted one.
 */
 // CONSTANTS
+// The option that makes a node's path go through shadow roots to their hosts.
+const composedTraversal = AlfaNode.Traversal.of('composed');
 // The browser's rule class of each rule type of Alfa's page reader.
 const ruleClasses = {
     'font-face': 'CSSFontFaceRule',
@@ -237,7 +240,8 @@ const reporter = async (page, report, actIndex) => {
                     }
                     // Add properties of the evaluation to the item.
                     item.code = code;
-                    item.path = targetClass.path();
+                    // Get the path of the target through the shadow roots that contain it (#267): /html[1]/body[1]/x-card[2]/shadow-root()/a[1]. Without the option, the path of a node in a shadow tree starts at its shadow root (/a[1]), so the same path stood for unrelated elements. Frames are not entered: the path of a node in a frame starts at the document of the frame, as before.
+                    item.path = targetClass.path(composedTraversal);
                     // Add the item to the items of the native result.
                     nativeResult.items.push(item);
                     // If standard results are to be reported:

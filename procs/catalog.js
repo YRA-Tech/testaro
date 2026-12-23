@@ -61,8 +61,20 @@ const catalogPage = async (page, report, { checkpoint, restoreDetails }) => {
     // Get a catalog of the elements in the page and a map of path IDs to catalog indexes.
     console.log(`Creating catalog for checkpoint ${checkpoint}`);
     const { cat: entries, pathIDs, elementCount } = await page.evaluate(({ startIndex, checkpoint }) => {
-        // HTMLElement covers the innerText reads below; SVG-only members are guarded.
-        const elements = Array.from(document.querySelectorAll('*'));
+        // The elements of the page, with those in open shadow roots, which document.querySelectorAll('*') does not reach: without an entry of their own, each tool's findings on them cited the html element or a stub (#267). HTMLElement covers the innerText reads below; SVG-only members are guarded.
+        const elements = window.getComposedElements();
+        // Returns whether an element is in the body, directly or through the shadow hosts that contain it (closest does not leave a shadow root).
+        const isInBody = (element) => {
+            let current = element;
+            while (current) {
+                if (current.closest('body')) {
+                    return true;
+                }
+                const root = current.getRootNode();
+                current = root instanceof ShadowRoot ? root.host : null;
+            }
+            return false;
+        };
         // Initialize a catalog.
         const cat = {};
         // Initialize a map of path IDs to catalog indexes.
@@ -88,7 +100,7 @@ const catalogPage = async (page, report, { checkpoint, restoreDetails }) => {
             // Get its start tag.
             const startTag = element.outerHTML?.replace(/^.*?</s, '<').replace(/>.*$/s, '>') ?? '';
             // Get whether it is eligible for text-fragment acquisition.
-            const isTextable = element.closest('body')
+            const isTextable = isInBody(element)
                 && !element.closest('svg')
                 && !['SCRIPT', 'STYLE', 'svg'].includes(element.tagName);
             const innerText = isTextable

@@ -8,7 +8,8 @@
   SPDX-License-Identifier: MIT
 */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getChangedRoots = exports.getCommonAncestor = exports.getStructureDiff = exports.xPathToSelector = exports.maxRoots = void 0;
+exports.getChangedRoots = exports.getCommonAncestor = exports.getStructureDiff = exports.xPathToSelector = exports.getLightPathID = exports.maxRoots = void 0;
+const xPath_1 = require("./xPath");
 // CONSTANTS
 // The most roots a changed-scope test act may be given; above this, the whole page is tested.
 exports.maxRoots = 50;
@@ -17,6 +18,9 @@ exports.maxRoots = 50;
 const isDescendant = (pathID, ancestorPathID) => pathID.startsWith(`${ancestorPathID}/`);
 // Returns the XPath of the parent of an element, or '' for the root.
 const parentOf = (pathID) => pathID.slice(0, pathID.lastIndexOf('/')) || '';
+// Returns the XPath of an element that is not in a shadow root: of the element itself, or, for one in a shadow root, of its outermost shadow host.
+const getLightPathID = (pathID) => pathID.split(`/${xPath_1.shadowRootStep}/`)[0];
+exports.getLightPathID = getLightPathID;
 // Returns the catalog entries of a checkpoint, keyed by XPath.
 const getEntriesByPath = (report, checkpointIndex) => {
     const entries = {};
@@ -155,9 +159,10 @@ const getCommonAncestor = (pathIDs) => {
 exports.getCommonAncestor = getCommonAncestor;
 /*
   Returns the subtree roots a changed-scope test act at a checkpoint is to test: the CSS
-  selectors of the roots of the structure diff between the checkpoint and the previous one.
-  applied is false, with a reason, when the act cannot be scoped: no previous checkpoint, no
-  change at all, too many roots (maxRoots), or a root whose XPath cannot become a selector.
+  selectors of the roots of the structure diff between the checkpoint and the previous one,
+  with the outermost shadow host in place of each root that is in a shadow root. applied is
+  false, with a reason, when the act cannot be scoped: no previous checkpoint, no change at
+  all, too many roots (maxRoots), or a root whose XPath cannot become a selector.
   checkpointIndex comes from doActs, which may pass null or undefined for a test act outside
   the checkpoints.
 */
@@ -171,7 +176,11 @@ const getChangedRoots = (report, checkpointIndex) => {
     const diff = checkpoint && checkpoint.structure
         ? checkpoint.structure
         : (0, exports.getStructureDiff)(report, checkpointIndex - 1, checkpointIndex);
-    const { roots: pathIDs } = diff;
+    // A root in a shadow root is replaced by its outermost shadow host: the path of such a root is not an XPath and has no CSS selector (#267), and a tool that tests the host tests its shadow tree. The hosts are collapsed again to their outermost members.
+    const hostPathIDs = Array.from(new Set(diff.roots.map(exports.getLightPathID)));
+    const pathIDs = hostPathIDs
+        .filter(pathID => !hostPathIDs.some(other => isDescendant(pathID, other)))
+        .sort();
     if (!pathIDs.length) {
         return { applied: false, reason: 'no change since the previous checkpoint', roots: [], pathIDs };
     }

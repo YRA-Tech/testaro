@@ -78,6 +78,8 @@ The catalog maps XPaths to element metadata. Each tool uses a different approach
 - `axe`, `htmlcs`, `ibm`, `nuVal`, `nuVnu`, `qualWeb`: Testaro stamps `data-xpath` attributes on all elements before the tool runs.
 - `testaro`: each rule reports XPaths directly.
 
+An element in an open shadow root has a composed path, with a `#shadow-root` step after each shadow host (`/html/body/x-card[1]/#shadow-root/a[1]`; `shadowRootStep` in `procs/xPath.ts`). It is not a valid XPath: do not pass it to an XPath locator. `window.getComposedElements()` lists the elements of the page with those in open shadow roots; `document.querySelectorAll('*')` does not enter them.
+
 ### Environment (`.env`)
 
 Key variables:

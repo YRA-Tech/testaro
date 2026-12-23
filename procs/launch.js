@@ -513,7 +513,8 @@ const preparePage = async (page, { xPathNeed = 'script', needsAccessibleName = f
     }
     if (xPathNeed === 'attribute') {
         await page.evaluate(() => {
-            document.querySelectorAll('*').forEach(element => {
+            // The elements in open shadow roots are included (#267).
+            window.getComposedElements().forEach(element => {
                 element.setAttribute('data-xpath', window.getXPath(element));
             });
         });
@@ -854,7 +855,8 @@ const launchOnce = async (opts) => {
                 if (xPathNeed === 'attribute') {
                     // Use the added script to add them.
                     await page.evaluate(() => {
-                        const elements = document.querySelectorAll('*');
+                        // The elements in open shadow roots are included (#267).
+                        const elements = window.getComposedElements();
                         elements.forEach(element => {
                             element.setAttribute('data-xpath', window.getXPath(element));
                         });

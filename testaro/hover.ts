@@ -12,6 +12,7 @@
 
 import type {Locator, Page} from 'playwright';
 import {getBasicResult} from '../procs/testaro';
+import {shadowRootStep} from '../procs/xPath';
 import type {Report} from '../types';
 import * as playwright from 'playwright';
 // Shared configuration for timeout multiplier.
@@ -111,6 +112,11 @@ export const reporter = async (page: Page, report: Report, _: unknown, withItems
       pathSegments.pop();
     }
     xPath = pathSegments.join('/');
+    // If the observation root is in a shadow root, or is one, use the outermost shadow host instead: the path of an element in a shadow root is not an XPath (#267), and a locator of the host enters its shadow tree.
+    const shadowRootAt = pathSegments.indexOf(shadowRootStep);
+    if (shadowRootAt > -1) {
+      xPath = pathSegments.slice(0, shadowRootAt).join('/');
+    }
     // Get a locator for the observation root.
     const rootLoc = page.locator(`xpath=${xPath}`);
     const loc0 = await rootLoc.locator('*:visible');
