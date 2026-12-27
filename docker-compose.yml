@@ -49,7 +49,11 @@ services:
     mem_limit: 4g
 
   nu:
+    # Versions before 26.12.22 let a request run commands in this container
+    # (GHSA-h42g-x9f9-rgvr). The image has no version tags that recent, so pull
+    # on every `up` instead of reusing a cached, possibly vulnerable, image.
     image: ghcr.io/validator/validator:latest
+    pull_policy: always
     # Uncomment to also reach the checker from the host:
     # ports:
     #   - "8888:8888"
