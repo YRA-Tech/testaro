@@ -22,7 +22,7 @@
 
 import type {Page} from 'playwright';
 import {addError} from './error';
-import {closeSharedBrowser, launch} from './launch';
+import {closeSharedBrowser, launch, setRetryTimeListener} from './launch';
 // Function to perform a test act in this process (browser and page isolation).
 import {performTestAct} from './testAct';
 import {tools, toolInputs, toolScopes} from './job';
@@ -40,7 +40,7 @@ import type {CatalogedReport} from './checkpoint';
 // Function to get an empty standard result.
 import {getStandardResult} from './standard';
 // Function to scale time limits.
-import {applyMultiplier} from './config';
+import {applyMultiplier, launchRetryAllowance} from './config';
 // Modules to handle file system operations.
 import * as fs from 'fs/promises';
 import * as path from 'path';
@@ -58,6 +58,7 @@ import type {
   ScopeData,
   StandardInstance,
   TestAct,
+  RetryTimeMessage,
   TestActMessage,
   ToolID
 } from '../types';
@@ -85,7 +86,7 @@ interface ChildOutcome {
 
 // Milliseconds to wait between actions.
 const waits = Number.parseInt(process.env.WAITS as string) || 0;
-// Time limits in seconds on tools, accounting for page reloads by 6 Testaro tests.
+// Time limits in seconds on rule engines, including the page reloads of the testaro rule engine when they succeed at once. Time that launches lose to failed attempts and the waits before retries extends a limit, up to launchRetryAllowance times it (#253).
 const timeLimits: Record<ToolID, number> = {
   alfa: 60,
   aslint: 45,
@@ -554,6 +555,26 @@ export const doActs = async (report: Report, opts: DoActsOptions = {}): Promise<
         // Get its time limit, extended by the time that replays may spend on waiting.
         const limitMs = applyMultiplier(1000 * (timeLimits[act.which as ToolID] || 15))
         + (visitCounts[act.which as ToolID] ?? 1) * getReplayWaitMs(tempReport, act.checkpoint);
+        // The extension of the time limit for time that launches lose to failed attempts and the waits before retries, and its maximum (#253).
+        const maxExtensionMs = Math.round(limitMs * launchRetryAllowance);
+        let extensionMs = 0;
+        // Adds lost launch time to the extension, up to its maximum, and returns whether the extension grew.
+        const extendLimit = (ms: number): boolean => {
+          const grant = Math.min(Math.max(0, ms), maxExtensionMs - extensionMs);
+          if (grant > 0) {
+            extensionMs += grant;
+            return true;
+          }
+          return false;
+        };
+        // Describes the time limit that was reached.
+        const timeoutDescription = () => {
+          const totalSeconds = Math.round((limitMs + extensionMs) / 1000);
+          const detail = extensionMs
+            ? ` (${Math.round(limitMs / 1000)} plus ${Math.round(extensionMs / 1000)} for launch retries)`
+            : '';
+          return `Timed out at ${totalSeconds} seconds${detail}`;
+        };
         // If test acts run in child processes:
         if (isolation === 'process') {
           let tempReportJSON = JSON.stringify(tempReport);
@@ -567,11 +588,12 @@ export const doActs = async (report: Report, opts: DoActsOptions = {}): Promise<
               `${__dirname}/doTestAct`, [reportPath, actIndex as unknown as string]
             );
             let killTimer: NodeJS.Timeout | null = null;
-            // Start a timeout timer for the child process.
-            const timeoutTimer = setTimeout(() => {
+            const childStart = Date.now();
+            // When the time limit expires, stop the child process.
+            const onTimeout = () => {
               if (! timedOut) {
                 timedOut = true;
-                console.log(`ERROR: Timed out at ${Math.round(limitMs / 1000)} seconds`);
+                console.log(`ERROR: ${timeoutDescription()}`);
                 child.kill('SIGTERM');
                 killTimer = setTimeout(() => {
                   if (! closed) {
@@ -580,7 +602,9 @@ export const doActs = async (report: Report, opts: DoActsOptions = {}): Promise<
                   child.kill('SIGKILL');
                 }, 2000);
               }
-            }, limitMs);
+            };
+            // Start a timeout timer for the child process.
+            let timeoutTimer = setTimeout(onTimeout, limitMs);
             // Clears any current timers.
             const clearTimers = () => {
               [timeoutTimer, killTimer].forEach(timer => {
@@ -591,6 +615,17 @@ export const doActs = async (report: Report, opts: DoActsOptions = {}): Promise<
             };
             // If the child process sends a message (normally Act completed):
             child.on('message', message => {
+              // If the message reports time that a launch lost to failed attempts and retry waits:
+              if ((message as RetryTimeMessage | null)?.status === 'retryTime') {
+                // Extend the time limit by that time, within the maximum, unless the act has ended.
+                if (! closed && ! timedOut && extendLimit((message as RetryTimeMessage).ms)) {
+                  clearTimeout(timeoutTimer);
+                  timeoutTimer = setTimeout(
+                    onTimeout, Math.max(0, childStart + limitMs + extensionMs - Date.now())
+                  );
+                }
+                return;
+              }
               if (! closed) {
                 closed = true;
                 clearTimers();
@@ -673,7 +708,7 @@ export const doActs = async (report: Report, opts: DoActsOptions = {}): Promise<
                 abortAssertively,
                 tempReport,
                 actIndex,
-                `Timed out at ${Math.round(limitMs / 1000)} seconds`
+                timeoutDescription()
               );
             }
             else if (childFailure) {
@@ -706,11 +741,22 @@ export const doActs = async (report: Report, opts: DoActsOptions = {}): Promise<
           // time limit. A tool that overruns cannot be killed in-process; the act is reported
           // as timed out and the job continues.
           let timer: NodeJS.Timeout | undefined;
-          const timeout = new Promise(resolve => {
-            timer = setTimeout(() => {
-              timedOut = true;
-              resolve('timedOut');
-            }, limitMs);
+          let resolveTimeout: (value: string) => void = () => {};
+          const onTimeout = () => {
+            timedOut = true;
+            resolveTimeout('timedOut');
+          };
+          const actStart = Date.now();
+          const timeout = new Promise<string>(resolve => {
+            resolveTimeout = resolve;
+            timer = setTimeout(onTimeout, limitMs);
+          });
+          // Extend the time limit by any time that a launch of the act loses to failed attempts and retry waits, within the maximum (#253).
+          setRetryTimeListener(ms => {
+            if (! timedOut && extendLimit(ms)) {
+              clearTimeout(timer);
+              timer = setTimeout(onTimeout, Math.max(0, actStart + limitMs + extensionMs - Date.now()));
+            }
           });
           try {
             await Promise.race([
@@ -727,6 +773,7 @@ export const doActs = async (report: Report, opts: DoActsOptions = {}): Promise<
               `Tool failed (${(error as Error).message.slice(0, 200)})`
             );
           }
+          setRetryTimeListener(null);
           clearTimeout(timer);
           if (timedOut) {
             addError(
@@ -734,7 +781,7 @@ export const doActs = async (report: Report, opts: DoActsOptions = {}): Promise<
               abortAssertively,
               tempReport,
               actIndex,
-              `Timed out at ${Math.round(limitMs / 1000)} seconds`
+              timeoutDescription()
             );
           }
           if (abortAssertively && tempReport.jobData!.aborted) {

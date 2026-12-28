@@ -486,6 +486,10 @@ export type TestActMessage = {
     status: 'error';
     error: string;
 };
+export type RetryTimeMessage = {
+    status: 'retryTime';
+    ms: number;
+};
 export type BadWhat = null | undefined | false | '' | string | {
     description: string;
     data?: unknown;

@@ -577,6 +577,8 @@ export type ActsProgressEvent =
 // The message the child process of a test act under process isolation (procs/doTestAct) sends
 // its parent (procs/doActs): ok, or an error naming what failed.
 export type TestActMessage = {status: 'ok'} | {status: 'error'; error: string};
+// A message by which the child process of a test act reports time that a launch lost to failed attempts and the waits before retries, so that the parent extends the act's time limit (#253).
+export type RetryTimeMessage = {status: 'retryTime'; ms: number};
 
 /*
   The classification a getBadWhat predicate returns for a candidate element:

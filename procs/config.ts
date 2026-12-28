@@ -42,6 +42,9 @@ type JobOptions = Pick<Report, 'navigation' | 'scannerId' | 'scroll'> | null | u
 const timeoutMultiplier = Number.parseFloat(process.env.TIMEOUT_MULTIPLIER as string) || 1;
 // Multiplies a time limit by the configured amount.
 export const applyMultiplier = (baseTimeout: number) => Math.round(baseTimeout * timeoutMultiplier);
+// The most by which the time limit of a test act is extended for the time its launches lose to failed attempts and the waits before retries, as a multiple of the limit (LAUNCH_RETRY_ALLOWANCE; default 1, so a limit can at most double; 0 turns the extension off) (#253).
+const retryAllowance = Number.parseFloat(process.env.LAUNCH_RETRY_ALLOWANCE as string);
+export const launchRetryAllowance = Number.isFinite(retryAllowance) && retryAllowance >= 0 ? retryAllowance : 1;
 
 // Returns whether an environment variable is set to a true value (true, 1, yes, on) or a false
 // one (false, 0, no, off), or the default if it is unset or set to anything else. A mistyped
