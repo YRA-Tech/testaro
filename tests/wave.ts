@@ -236,7 +236,7 @@ export const reporter = async (page: Page, report: Report, actIndex: number) => 
             data.pageTitle = statistics.pagetitle || '';
             data.pageURL = statistics.pageurl || '';
             data.elapsedSeconds = statistics.time || null;
-            data.creditsRemaining = statistics.creditsremaining || null;
+            data.creditsRemaining = statistics.creditsremaining ?? null;
             console.log(`WAVE credits remaining: ${data.creditsRemaining}`);
             data.allItemCount = statistics.allitemcount || null;
             data.totalElements = statistics.totalelements || null;
