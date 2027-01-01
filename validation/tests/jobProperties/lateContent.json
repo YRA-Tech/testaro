@@ -1,0 +1,89 @@
+{
+  "rule": "lateContent",
+  "timeLimit": 120,
+  "what": "content that arrives after the load event",
+  "lateContentMs": 2500,
+  "expectReport": [
+    [
+      "checkpoints.0.lateContent.readyMs",
+      ">",
+      1699
+    ],
+    [
+      "checkpoints.0.lateContent.readyMs",
+      "<",
+      2400
+    ],
+    [
+      "checkpoints.0.lateContent.watchedMs",
+      "<",
+      4000
+    ]
+  ],
+  "acts": [
+    {
+      "type": "launch",
+      "target": {
+        "url": "file://validation/tests/targets/lateContent/index.html",
+        "what": "content that arrives after the load event"
+      }
+    },
+    {
+      "type": "test",
+      "which": "testaro",
+      "withItems": true,
+      "rules": [
+        "altScheme"
+      ],
+      "what": "images that appear late",
+      "expect": [
+        [
+          "standardResult.instances.length",
+          "=",
+          2
+        ],
+        [
+          "standardResult.instances.0.id",
+          "=",
+          "added"
+        ],
+        [
+          "standardResult.instances.1.id",
+          "=",
+          "shown"
+        ]
+      ],
+      "stopOnFail": false
+    },
+    {
+      "type": "test",
+      "which": "axe",
+      "what": "image that appears late in a shadow root, and button that gets its name late",
+      "detailLevel": 2,
+      "rules": [
+        "button-name",
+        "image-alt"
+      ],
+      "expect": [
+        [
+          "data.prevented"
+        ],
+        [
+          "standardResult.instances.length",
+          "=",
+          1
+        ],
+        [
+          "standardResult.instances.0.ruleID",
+          "=",
+          "image-alt"
+        ],
+        [
+          "standardResult.instances.0.pathID",
+          "=",
+          "/html/body/main[1]/div[2]/#shadow-root/p[1]/img[1]"
+        ]
+      ]
+    }
+  ]
+}

@@ -36,7 +36,7 @@ export interface ProxyLaunchOptions {
   firefoxUserPrefs?: Record<string, boolean>;
 }
 // The job properties that the deployment options read. A job comes from JSON, so a property may have any type, and each option checks it.
-type JobOptions = Pick<Report, 'navigation' | 'scannerId' | 'scroll'> | null | undefined;
+type JobOptions = Pick<Report, 'lateContentMs' | 'navigation' | 'scannerId' | 'scroll'> | null | undefined;
 
 // Amount to multiply by specified time limits (normally 1) to adapt to network/site speed.
 const timeoutMultiplier = Number.parseFloat(process.env.TIMEOUT_MULTIPLIER as string) || 1;
@@ -105,6 +105,16 @@ export const getScannerId = (report: JobOptions): string => (report && report.sc
 export const getScroll = (report: JobOptions): boolean => (
   report && typeof report.scroll === 'boolean' ? report.scroll : envFlag('PRESCAN_SCROLL')
 );
+// The greatest number of milliseconds for which a page is watched for late content.
+const maxLateContentMs = 30000;
+// The age in milliseconds, since its load event, until which the page is watched for content that
+// arrives late (procs/lateContent.ts): the job's lateContentMs property, else LATE_CONTENT_MS,
+// else 0, which watches for nothing (the as-loaded page, comparable with the WebAIM Million).
+export const getLateContentMs = (report: JobOptions): number => {
+  const own = report && report.lateContentMs;
+  const ms = typeof own === 'number' ? own : Number.parseInt(process.env.LATE_CONTENT_MS as string);
+  return ms > 0 ? Math.min(Math.round(ms), maxLateContentMs) : 0;
+};
 // Launch retries per rule of the testaro tool, which relaunches the browser per contaminating
 // rule: TESTARO_RULE_RETRIES, else 2. Non-Chromium browsers navigate flakily on relaunch, so
 // a deployment testing them may raise this.

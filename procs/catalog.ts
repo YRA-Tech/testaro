@@ -11,6 +11,8 @@
 
 import type {Page} from 'playwright';
 // Module to close and launch browsers.
+import {getLateContentMs} from './config';
+import {watchLateContent} from './lateContent';
 import {browserClose, launch} from './launch';
 import {shoot} from './shoot';
 // Function to define window.getXPath on a live page.
@@ -270,6 +272,19 @@ export const getCatalog = async (report: Report): Promise<Catalog> => {
     // If the launch and navigation succeeded:
     if (page) {
       const startTime = Date.now();
+      // If the job asks for late content, give the page time to get it, and find out how much time it needs, which the other visits will wait for.
+      const lateContentMs = getLateContentMs(report);
+      const watch = lateContentMs ? await watchLateContent(page, lateContentMs) : null;
+      const lateContent = watch?.lateContent;
+      if (lateContent?.readyMs) {
+        report.lateKinds = watch!.kinds;
+      }
+      if (lateContent?.readyMs) {
+        console.log(`Page content complete ${lateContent.readyMs} ms after the page loaded`);
+      }
+      else if (lateContentMs && ! lateContent) {
+        console.log('ERROR: Watching the page for late content failed');
+      }
       // If a page image is required:
       if ([0, 2, 4, 6].includes(report.imageColor as number)) {
         // Expand closed details elements first, so the image and the box measurements below
@@ -325,6 +340,7 @@ export const getCatalog = async (report: Report): Promise<Catalog> => {
         elementCount: snapshot.elementCount,
         ariaSnapshot: await getAriaSnapshot(page),
         elapsedMs: Date.now() - startTime,
+        ... (lateContent ? {lateContent} : {}),
         testActs: []
       };
       report.checkpoints = [checkpoint];
@@ -445,6 +461,7 @@ export const pruneCatalog = (report: Report): void => {
   delete report.pathIDs;
   delete report.catalogNextIndex;
   delete report.activeCheckpoint;
+  delete report.lateKinds;
   // For each element in the catalog:
   Object.keys(catalog).forEach(elementIndex => {
     // If it is not cited by any instance or by any cited element, and is not kept as an ancestor:

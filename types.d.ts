@@ -52,6 +52,10 @@ export type Catalog = Record<string, CatalogEntry>;
 export interface Interaction {
     modality: 'efficient';
 }
+export interface LateContent {
+    readyMs: number | null;
+    watchedMs: number;
+}
 export interface Checkpoint {
     index: number;
     name: string;
@@ -72,6 +76,7 @@ export interface Checkpoint {
     elapsedMs: number;
     settled?: boolean;
     settleMs?: number;
+    lateContent?: LateContent;
     testActs: number[];
     structure?: StructureDiff;
 }
@@ -377,6 +382,7 @@ export interface Report {
     browserChannel?: 'bundled' | 'chrome' | 'msedge';
     scannerId?: string;
     scroll?: boolean;
+    lateContentMs?: number;
     navigation?: {
         waitUntil?: 'networkidle' | 'load' | 'domcontentloaded';
         timeout?: number;
@@ -389,6 +395,7 @@ export interface Report {
     pathIDs?: Record<string, Record<string, string>>;
     catalogNextIndex?: number;
     activeCheckpoint?: number | null;
+    lateKinds?: Record<string, number>;
     scope?: {
         roots: string[];
         commonRoot?: string;

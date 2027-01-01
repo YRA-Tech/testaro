@@ -9,7 +9,7 @@
   SPDX-License-Identifier: MIT
 */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getProxyLaunchOptions = exports.qualWebDefaults = exports.ruleLaunchRetries = exports.getScroll = exports.getScannerId = exports.getNavigation = exports.waitStates = exports.envFlag = exports.applyMultiplier = void 0;
+exports.getProxyLaunchOptions = exports.qualWebDefaults = exports.ruleLaunchRetries = exports.getLateContentMs = exports.getScroll = exports.getScannerId = exports.getNavigation = exports.waitStates = exports.envFlag = exports.applyMultiplier = void 0;
 // Amount to multiply by specified time limits (normally 1) to adapt to network/site speed.
 const timeoutMultiplier = Number.parseFloat(process.env.TIMEOUT_MULTIPLIER) || 1;
 // Multiplies a time limit by the configured amount.
@@ -77,6 +77,17 @@ exports.getScannerId = getScannerId;
 // PRESCAN_SCROLL, else false (the as-loaded page, comparable with the WebAIM Million).
 const getScroll = (report) => (report && typeof report.scroll === 'boolean' ? report.scroll : (0, exports.envFlag)('PRESCAN_SCROLL'));
 exports.getScroll = getScroll;
+// The greatest number of milliseconds for which a page is watched for late content.
+const maxLateContentMs = 30000;
+// The age in milliseconds, since its load event, until which the page is watched for content that
+// arrives late (procs/lateContent.ts): the job's lateContentMs property, else LATE_CONTENT_MS,
+// else 0, which watches for nothing (the as-loaded page, comparable with the WebAIM Million).
+const getLateContentMs = (report) => {
+    const own = report && report.lateContentMs;
+    const ms = typeof own === 'number' ? own : Number.parseInt(process.env.LATE_CONTENT_MS);
+    return ms > 0 ? Math.min(Math.round(ms), maxLateContentMs) : 0;
+};
+exports.getLateContentMs = getLateContentMs;
 // Launch retries per rule of the testaro tool, which relaunches the browser per contaminating
 // rule: TESTARO_RULE_RETRIES, else 2. Non-Chromium browsers navigate flakily on relaunch, so
 // a deployment testing them may raise this.

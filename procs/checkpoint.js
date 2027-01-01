@@ -12,6 +12,7 @@ exports.makeCheckpoint = exports.getDomDigest = exports.getReplayWaitMs = export
 // IMPORTS
 const crypto_1 = require("crypto");
 const catalog_1 = require("./catalog");
+const lateContent_1 = require("./lateContent");
 const scope_1 = require("./scope");
 const settle_1 = require("./settle");
 const shoot_1 = require("./shoot");
@@ -19,11 +20,11 @@ const shoot_1 = require("./shoot");
 // Types of acts that only wait. A replay repeats them, but they do not make a checkpoint an interaction checkpoint.
 exports.waitTypes = ['state', 'wait'];
 // FUNCTIONS
-// Returns the milliseconds that a replay of a checkpoint's acts may spend on waiting: what its waits took when the checkpoint was created, and the time allowed for the page to settle. The time limits of the test acts at the checkpoint do not cover this, so they are extended by it.
+// Returns the milliseconds that a visit to the page of a checkpoint may spend on waiting. If the visit replays acts, this is what their waits took when the checkpoint was created, and the time allowed for the page to settle; if it visits checkpoint 0, the time until the page has its late content, if the job asks for that. The time limits of the test acts at the checkpoint do not cover this, so they are extended by it.
 const getReplayWaitMs = (report, checkpointIndex) => {
     const checkpoint = report.checkpoints?.[checkpointIndex];
     if (!checkpoint?.replay.length) {
-        return 0;
+        return (0, lateContent_1.getLateContentWaitMs)(checkpoint?.lateContent);
     }
     return checkpoint.replay
         .map(actIndex => report.acts[actIndex])
