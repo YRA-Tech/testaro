@@ -1,0 +1,44 @@
+{
+  "rule": "lateContentNone",
+  "timeLimit": 120,
+  "what": "page that changes without end but gets no more content",
+  "lateContentMs": 2500,
+  "expectReport": [
+    [
+      "checkpoints.0.lateContent.readyMs",
+      "=",
+      null
+    ],
+    [
+      "checkpoints.0.lateContent.watchedMs",
+      "<",
+      4000
+    ]
+  ],
+  "acts": [
+    {
+      "type": "launch",
+      "target": {
+        "url": "file://validation/tests/targets/lateContentNone/index.html",
+        "what": "page that changes without end but gets no more content"
+      }
+    },
+    {
+      "type": "test",
+      "which": "testaro",
+      "withItems": true,
+      "rules": [
+        "altScheme"
+      ],
+      "what": "image present from the start",
+      "expect": [
+        [
+          "standardResult.instances.length",
+          "=",
+          1
+        ]
+      ],
+      "stopOnFail": false
+    }
+  ]
+}

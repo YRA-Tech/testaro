@@ -44,6 +44,7 @@ export default defineConfig([
     'procs/xPathScript.js',
     'procs/scope.js',
     'procs/settle.js',
+    'procs/lateContent.js',
     'procs/userPath.js',
     'procs/flow.js',
     'procs/checkpoint.js',

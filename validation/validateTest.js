@@ -71,6 +71,10 @@ exports.validateTest = async testID => {
   if (jobProperties.isolation) {
     job.isolation = jobProperties.isolation;
   }
+  // A validator may ask for the page to be watched for late content.
+  if (jobProperties.lateContentMs !== undefined) {
+    job.lateContentMs = jobProperties.lateContentMs;
+  }
   // A validator may ask for a catalog page image to be made.
   if (jobProperties.imageColor !== undefined) {
     job.imageColor = jobProperties.imageColor;

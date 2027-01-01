@@ -30,6 +30,7 @@ const headedBrowser = process.env.HEADED_BROWSER === 'true';
 import playwrightCore = require('playwright');
 import playwrightExtra = require('playwright-extra');
 import {isBrowserID, isDeviceID, isURL, isValidJob} from './job';
+import {awaitLateContent} from './lateContent';
 import {trackRequests} from './settle';
 // The in-page script defining window.getXPath.
 import {getXPathSource} from './xPathScript';
@@ -805,8 +806,14 @@ const launchOnce = async (opts: LaunchOnceOptions): Promise<LaunchResult> => {
             console.log(`ERROR: Pre-scan scroll failed (${(error as Error).message})`);
           }
         }
-        // If the launch is for a test act at a checkpoint reached by interaction or after a wait:
         const checkpoint = report.checkpoints?.[report.activeCheckpoint as number];
+        // If the visit is to the job target as launched, i.e. checkpoint 0, and content arrived late in the visit for the catalog, wait for it.
+        if (! (checkpoint?.replay.length && replay) && url === report.target?.url) {
+          await awaitLateContent(
+            page, report.checkpoints?.[0]?.lateContent, report.lateKinds
+          );
+        }
+        // If the launch is for a test act at a checkpoint reached by interaction or after a wait:
         if (checkpoint?.replay.length && replay) {
           if (beforeReplay) {
             await beforeReplay(page);

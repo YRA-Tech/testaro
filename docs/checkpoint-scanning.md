@@ -83,7 +83,8 @@ prevents the test act with `checkpoint replay failed at act N (…)` and is not 
 - `report.checkpoints[k]`: `{index, name, implicit, actIndex, launchActIndex, launchURL,
   replay, interaction: {modality}, kind: 'navigation' | 'interaction', url, title,
   imageIndexes, catalogRange, elementCount, ariaSnapshot, domDigest, elapsedMs, settled,
-  settleMs, testActs}` (checkpoint 0 has no `settled` or `settleMs`).
+  settleMs, testActs}` (checkpoint 0 has no `settled` or `settleMs`;
+  if the job sets `lateContentMs`, it has `lateContent: {readyMs, watchedMs}`).
 - `report.catalog` stays one flat map. Entries carry `checkpoint`; indexes come from a
   monotonic job-time counter (`report.catalogNextIndex`), so entries of different checkpoints
   never collide, and the job-time `report.pathIDs` is scoped per checkpoint so the same XPath

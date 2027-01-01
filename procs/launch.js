@@ -60,6 +60,7 @@ const headedBrowser = process.env.HEADED_BROWSER === 'true';
 const playwrightCore = require("playwright");
 const playwrightExtra = require("playwright-extra");
 const job_1 = require("./job");
+const lateContent_1 = require("./lateContent");
 const settle_1 = require("./settle");
 // The in-page script defining window.getXPath.
 const xPathScript_1 = require("./xPathScript");
@@ -740,8 +741,12 @@ const launchOnce = async (opts) => {
                         console.log(`ERROR: Pre-scan scroll failed (${error.message})`);
                     }
                 }
-                // If the launch is for a test act at a checkpoint reached by interaction or after a wait:
                 const checkpoint = report.checkpoints?.[report.activeCheckpoint];
+                // If the visit is to the job target as launched, i.e. checkpoint 0, and content arrived late in the visit for the catalog, wait for it.
+                if (!(checkpoint?.replay.length && replay) && url === report.target?.url) {
+                    await (0, lateContent_1.awaitLateContent)(page, report.checkpoints?.[0]?.lateContent, report.lateKinds);
+                }
+                // If the launch is for a test act at a checkpoint reached by interaction or after a wait:
                 if (checkpoint?.replay.length && replay) {
                     if (beforeReplay) {
                         await beforeReplay(page);

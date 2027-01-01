@@ -12,6 +12,7 @@
 import {createHash} from 'crypto';
 import type {Page} from 'playwright';
 import {catalogPage, getAriaSnapshot, pruneCheckpoint} from './catalog';
+import {getLateContentWaitMs} from './lateContent';
 import {getStructureDiff} from './scope';
 import {settle, settleLimitMs} from './settle';
 import {shoot} from './shoot';
@@ -48,11 +49,11 @@ export const waitTypes: string[] = ['state', 'wait'];
 
 // FUNCTIONS
 
-// Returns the milliseconds that a replay of a checkpoint's acts may spend on waiting: what its waits took when the checkpoint was created, and the time allowed for the page to settle. The time limits of the test acts at the checkpoint do not cover this, so they are extended by it.
+// Returns the milliseconds that a visit to the page of a checkpoint may spend on waiting. If the visit replays acts, this is what their waits took when the checkpoint was created, and the time allowed for the page to settle; if it visits checkpoint 0, the time until the page has its late content, if the job asks for that. The time limits of the test acts at the checkpoint do not cover this, so they are extended by it.
 export const getReplayWaitMs = (report: Report, checkpointIndex: number | null | undefined): number => {
   const checkpoint = report.checkpoints?.[checkpointIndex as number];
   if (! checkpoint?.replay.length) {
-    return 0;
+    return getLateContentWaitMs(checkpoint?.lateContent);
   }
   return checkpoint.replay
   .map(actIndex => report.acts[actIndex])

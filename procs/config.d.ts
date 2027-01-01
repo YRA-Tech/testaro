@@ -15,13 +15,14 @@ export interface ProxyLaunchOptions {
     args?: string[];
     firefoxUserPrefs?: Record<string, boolean>;
 }
-type JobOptions = Pick<Report, 'navigation' | 'scannerId' | 'scroll'> | null | undefined;
+type JobOptions = Pick<Report, 'lateContentMs' | 'navigation' | 'scannerId' | 'scroll'> | null | undefined;
 export declare const applyMultiplier: (baseTimeout: number) => number;
 export declare const envFlag: (name: string, defaultValue?: boolean) => boolean;
 export declare const waitStates: WaitState[];
 export declare const getNavigation: (report: JobOptions) => Navigation;
 export declare const getScannerId: (report: JobOptions) => string;
 export declare const getScroll: (report: JobOptions) => boolean;
+export declare const getLateContentMs: (report: JobOptions) => number;
 export declare const ruleLaunchRetries: number;
 export declare const qualWebDefaults: {
     stealth: boolean;

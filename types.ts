@@ -130,6 +130,14 @@ export interface Interaction {
   modality: 'efficient';
 }
 
+// What the visit for the catalog found out about content that arrives after the load event of the page (procs/lateContent.ts).
+export interface LateContent {
+  // The milliseconds from the load event until the page had everything that it had at the end of the watch, or null if it already had when the watch began.
+  readyMs: number | null;
+  // The milliseconds for which the page was watched.
+  watchedMs: number;
+}
+
 /*
   A checkpoint: a page state reached by the job's serial acts, snapshotted (catalog, page
   image, ARIA snapshot) and tested by the test acts that follow it. Checkpoint 0 is the job
@@ -160,6 +168,8 @@ export interface Checkpoint {
   // Whether the page stopped changing before it was snapshotted, and the milliseconds waited for that. Absent from checkpoint 0, for which the launch waits.
   settled?: boolean;
   settleMs?: number;
+  // When the page had all its content, if the job asks for late content (lateContentMs). Only in checkpoint 0.
+  lateContent?: LateContent;
   testActs: number[];
   // Job-time: the structure diff with the previous checkpoint, moved into report.flow at job end.
   structure?: StructureDiff;
@@ -464,6 +474,10 @@ export interface Report {
   // Whether to scroll the full page after navigation so lazily loaded content is present
   // (default PRESCAN_SCROLL, else false).
   scroll?: boolean;
+  // The age in milliseconds (since its load event) until which the page is watched for content that
+  // arrives late, before the catalog is made; the other visits wait as long as that content took
+  // (default LATE_CONTENT_MS, else 0, which watches for nothing).
+  lateContentMs?: number;
   // Navigation options (defaults NAV_WAIT_UNTIL, NAV_TIMEOUT, NAV_FAIL_FAST_4XX,
   // NAV_ROTATE_BROWSERS, else networkidle, 10000, false, true).
   navigation?: {
@@ -483,6 +497,8 @@ export interface Report {
   pathIDs?: Record<string, Record<string, string>>;
   catalogNextIndex?: number;
   activeCheckpoint?: number | null;
+  // Job-time: what the page had when its late content had arrived, if any did (procs/lateContent.ts).
+  lateKinds?: Record<string, number>;
   // Job-time: the changed subtree roots of the current changed-scope test act, and, within
   // the testaro tool, those of the current rule (null for a page-level rule).
   scope?: {roots: string[]; commonRoot?: string} | null;
