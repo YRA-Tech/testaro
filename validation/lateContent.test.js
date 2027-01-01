@@ -81,7 +81,8 @@ test('a visit waits only if content came late, for that content, and within a li
   await awaitLateContent(late, lateContent, kinds);
   assert.equal(late.runs.length, 1);
   assert.deepEqual(late.runs[0].awaitedKinds, kinds);
-  assert.equal(late.runs[0].untilMs, getLateContentWaitMs(lateContent));
+  assert.equal(late.runs[0].waitMs, getLateContentWaitMs(lateContent));
+  assert.ok(late.runs[0].waitMs > 1750);
   assert.ok(late.runs[0].untilMs > 1750);
   await assert.doesNotReject(awaitLateContent(pageOf({isBlocked: true}), lateContent, kinds));
 });
@@ -96,6 +97,20 @@ test('the time limits of test acts are extended by the wait at checkpoint 0 only
   assert.equal(getReplayWaitMs(report, 1), 5300);
   assert.equal(getReplayWaitMs(report, 2), 0);
   assert.equal(getReplayWaitMs({acts: [], checkpoints: [{replay: []}]}, 0), 0);
+});
+
+test('a page cannot make the waits longer than the watch of it took', async () => {
+  const getWaitMs = async readyMs => {
+    const watch = await watchLateContent(
+      {isClosed: () => false, evaluate: async () => ({readyMs, kinds: {}})}, 5000
+    );
+    assert.ok(watch.lateContent.watchedMs < 1000);
+    return getLateContentWaitMs(watch.lateContent);
+  };
+  assert.ok(await getWaitMs(1e12) < 2000);
+  for (const readyMs of [Infinity, NaN, -5, 0, '9000', null, undefined]) {
+    assert.equal(await getWaitMs(readyMs), 0);
+  }
 });
 
 test('a page that closes while it is watched tells nothing', async () => {

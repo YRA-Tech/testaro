@@ -26,7 +26,7 @@ const blockedMs = 2000;
 // FUNCTIONS
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, Math.max(0, ms)));
 // Counts the visible elements of the page again and again, until it has the awaited kinds or, if there are none, until it is old enough and is getting no more content. Returns the last counts and when, in milliseconds since the load event, the page first had as much (null if it did at the first count). Runs inside the page, so it must be closure-free.
-const watchPage = async ({ untilMs, awaitedKinds, sampleMs, minWatchMs, quietMs, maxExtraMs }) => {
+const watchPage = async ({ untilMs, awaitedKinds, waitMs, sampleMs, minWatchMs, quietMs, maxExtraMs }) => {
     // The age is counted from the load event or, if the page has had none, from when its DOM was ready.
     const [entry] = performance.getEntriesByType('navigation');
     const loadTime = entry?.loadEventStart || entry?.domContentLoadedEventStart || 0;
@@ -72,9 +72,9 @@ const watchPage = async ({ untilMs, awaitedKinds, sampleMs, minWatchMs, quietMs,
         const kinds = countKinds();
         samples.push({ time, kinds });
         const msOver = time - loadTime - untilMs;
-        // If specific kinds are awaited, stop if the page has them or is too old.
+        // If specific kinds are awaited, stop if the page has them, is too old, or has been waited for too long.
         if (awaitedKinds) {
-            if (msOver >= 0 || includes(kinds, awaitedKinds)) {
+            if (msOver >= 0 || time - startTime >= waitMs || includes(kinds, awaitedKinds)) {
                 break;
             }
         }
@@ -103,13 +103,23 @@ const watchLateContent = async (page, watchMs) => {
     while (getMsLeft() > 0 && !page.isClosed()) {
         try {
             const watch = await Promise.race([
-                page.evaluate(watchPage, { untilMs: watchMs, awaitedKinds: null, sampleMs, minWatchMs, quietMs, maxExtraMs }),
+                page.evaluate(watchPage, {
+                    untilMs: watchMs,
+                    awaitedKinds: null,
+                    waitMs: 0,
+                    sampleMs,
+                    minWatchMs,
+                    quietMs,
+                    maxExtraMs
+                }),
                 sleep(getMsLeft()).then(() => null)
             ]);
-            return watch && {
-                lateContent: { readyMs: watch.readyMs, watchedMs: Date.now() - startTime },
-                kinds: watch.kinds
-            };
+            if (!watch) {
+                return null;
+            }
+            // The page can have replaced the functions that the watch uses, so its answer is not trusted.
+            const readyMs = Number.isFinite(watch.readyMs) && watch.readyMs > 0 ? watch.readyMs : null;
+            return { lateContent: { readyMs, watchedMs: Date.now() - startTime }, kinds: watch.kinds };
         }
         // If the page was replaced meanwhile (a navigation), watch the new one.
         catch (error) {
@@ -119,8 +129,8 @@ const watchLateContent = async (page, watchMs) => {
     return null;
 };
 exports.watchLateContent = watchLateContent;
-// Returns the milliseconds that a visit to a page waits at most for its late content.
-const getLateContentWaitMs = (lateContent) => lateContent?.readyMs ? lateContent.readyMs + marginMs : 0;
+// Returns the milliseconds that a visit to a page waits at most for its late content. This is not more than the watch took, which was timed outside the page and is limited: readyMs comes from the page, which could otherwise make the waits, and the time limits that are extended by them, as long as it likes.
+const getLateContentWaitMs = (lateContent) => lateContent?.readyMs ? Math.min(lateContent.readyMs, lateContent.watchedMs) + marginMs : 0;
 exports.getLateContentWaitMs = getLateContentWaitMs;
 // If content came late in the visit for the catalog, waits until the page has as much, or until it is somewhat older than it was then. Never throws.
 const awaitLateContent = async (page, lateContent, kinds) => {
@@ -130,8 +140,9 @@ const awaitLateContent = async (page, lateContent, kinds) => {
         await page.waitForLoadState('load', { timeout: waitMs }).catch(() => { });
         await Promise.race([
             page.evaluate(watchPage, {
-                untilMs: waitMs,
+                untilMs: lateContent.readyMs + marginMs,
                 awaitedKinds: kinds ?? {},
+                waitMs,
                 sampleMs: awaitSampleMs,
                 minWatchMs,
                 quietMs,
